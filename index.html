@@ -23,7 +23,7 @@
       padding: max(62svh, 24px) 20px max(8svh, env(safe-area-inset-bottom));
       background:
         linear-gradient(to bottom, transparent 55%, #14101457 100%),
-        url("a7-arena-poster.jpg") center 22% / cover no-repeat,
+        url("a7-arena-background.jpg") center top / cover no-repeat,
         linear-gradient(145deg, #292427, #161416);
     }
     .toolkit { width: min(100%, 620px); text-align: center; }
@@ -65,9 +65,6 @@
     .tool:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
     .arrow { color: #ff6074; font-size: 1.5em; line-height: 1; }
     @media (min-width: 540px) { nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (orientation: landscape) {
-      main { background-position: center, center 12%, center; }
-    }
     @keyframes glow {
       from { box-shadow: 0 2px 8px #98001f45; }
       to { box-shadow: 0 2px 18px #be00266b; }
