@@ -26,24 +26,7 @@
         url("a7-arena-background.jpg") center top / cover no-repeat,
         linear-gradient(145deg, #292427, #161416);
     }
-    .toolkit { width: min(100%, 620px); text-align: center; }
-    h1 {
-      display: inline-block;
-      margin: 0 0 16px;
-      padding: 6px 16px;
-      border-radius: 6px;
-      background: #141114;
-      font-size: clamp(1rem, 3.8vw, 1.25rem);
-      letter-spacing: .13em;
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+    .toolkit { width: min(100%, 620px); }
     nav { display: grid; gap: 12px; }
     .tool {
       display: flex;
@@ -77,13 +60,10 @@
 </head>
 <body>
   <main>
-    <section class="toolkit" aria-labelledby="toolkit-title">
-      <h1 id="toolkit-title"><span class="visually-hidden">A7 Arena陀螺競技館 </span>小工具</h1>
-      <nav aria-label="小工具">
+    <nav class="toolkit" aria-label="小工具">
         <a class="tool" href="battle01.html">比賽助手 <span class="arrow" aria-hidden="true">›</span></a>
         <a class="tool" href="battlelive.html">即時賽程 <span class="arrow" aria-hidden="true">›</span></a>
-      </nav>
-    </section>
+    </nav>
   </main>
 </body>
 </html>
