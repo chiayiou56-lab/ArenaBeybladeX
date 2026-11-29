@@ -2,95 +2,91 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0b0d">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161416">
   <title>A7 Arena陀螺競技館 小工具</title>
   <style>
     :root {
       color-scheme: dark;
       font-family: system-ui, "Noto Sans TC", sans-serif;
-      background: #0b0b0d;
+      background: #161416;
       color: #fff;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      padding: clamp(20px, 5vw, 64px) 16px;
-      background: radial-gradient(ellipse at top, #380e16, transparent 72%);
-    }
-    main { width: min(100%, 800px); margin: auto; }
-    header { text-align: center; }
-    .brand {
-      position: relative;
+    body { margin: 0; }
+    main {
       display: grid;
-      place-items: center;
-      min-height: clamp(190px, 44vw, 380px);
-      overflow: hidden;
-      border: 1px solid #9f2638;
-      border-radius: 16px;
-      background: radial-gradient(ellipse at center, #510d1a, #080809 72%);
-      animation: glow 5s ease-in-out infinite alternate;
+      align-items: end;
+      justify-items: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: max(62svh, 24px) 20px max(8svh, env(safe-area-inset-bottom));
+      background:
+        linear-gradient(to bottom, transparent 55%, #14101457 100%),
+        url("a7-arena-poster.jpg") center 22% / cover no-repeat,
+        linear-gradient(145deg, #292427, #161416);
     }
-    .brand-wordmark {
-      font-size: clamp(2.5rem, 11vw, 6rem);
-      font-weight: 900;
-      font-style: italic;
-      letter-spacing: -.06em;
+    .toolkit { width: min(100%, 620px); text-align: center; }
+    h1 {
+      display: inline-block;
+      margin: 0 0 16px;
+      padding: 6px 16px;
+      border-radius: 6px;
+      background: #141114;
+      font-size: clamp(1rem, 3.8vw, 1.25rem);
+      letter-spacing: .13em;
     }
-    .brand img {
+    .visually-hidden {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #080809;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
-    h1 { margin: 26px 0 20px; font-size: clamp(1.3rem, 4vw, 2rem); }
-    nav { display: grid; gap: 14px; }
+    nav { display: grid; gap: 12px; }
     .tool {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      min-height: 60px;
-      padding: 12px 20px;
+      min-height: 56px;
+      padding: 12px 18px;
       border: 2px solid #e83d54;
-      border-radius: 12px;
+      border-radius: 10px;
       background: #080809;
       color: #fff;
       font-size: 1.125rem;
       font-weight: 700;
       text-decoration: none;
+      animation: glow 4s ease-in-out infinite alternate;
       transition: background-color .18s ease, transform .18s ease;
     }
     .tool:hover, .tool:focus-visible { background: #2d0a11; transform: translateY(-2px); }
     .tool:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
     .arrow { color: #ff6074; font-size: 1.5em; line-height: 1; }
-    @media (min-width: 540px) { nav { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 540px) { nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (orientation: landscape) {
+      main { background-position: center, center 12%, center; }
+    }
     @keyframes glow {
-      from { box-shadow: 0 0 12px #e83d5426; }
-      to { box-shadow: 0 0 28px #e83d5452; }
+      from { box-shadow: 0 2px 8px #98001f45; }
+      to { box-shadow: 0 2px 18px #be00266b; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .brand { animation: none; }
-      .tool { transition: none; }
+      .tool { animation: none; transition: none; }
       .tool:hover, .tool:focus-visible { transform: none; }
     }
   </style>
 </head>
 <body>
   <main>
-    <header>
-      <div class="brand" aria-hidden="true">
-        <span class="brand-wordmark">A7 ARENA</span>
-        <img src="a_dynamic_high_contrast_esports_poster_style_backg.png" alt="" onerror="this.remove()">
-      </div>
-      <h1>A7 Arena陀螺競技館 小工具</h1>
-    </header>
-    <nav aria-label="小工具">
-      <a class="tool" href="battle01.html">比賽助手 <span class="arrow" aria-hidden="true">›</span></a>
-      <a class="tool" href="battlelive.html">即時賽程 <span class="arrow" aria-hidden="true">›</span></a>
-    </nav>
+    <section class="toolkit" aria-labelledby="toolkit-title">
+      <h1 id="toolkit-title"><span class="visually-hidden">A7 Arena陀螺競技館 </span>小工具</h1>
+      <nav aria-label="小工具">
+        <a class="tool" href="battle01.html">比賽助手 <span class="arrow" aria-hidden="true">›</span></a>
+        <a class="tool" href="battlelive.html">即時賽程 <span class="arrow" aria-hidden="true">›</span></a>
+      </nav>
+    </section>
   </main>
 </body>
 </html>
