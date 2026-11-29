@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>戰鬥陀螺大賽賽事管理系統 (雲端即時同步版)</title>
+    <title>A7 Arena陀螺競技場｜賽事管理</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -20,11 +20,11 @@
             theme: {
                 extend: {
                     colors: {
-                        'bey-dark': '#0b0f19',
-                        'bey-card': '#131c2e',
-                        'bey-border': '#1e293b',
-                        'bey-gold': '#fbbf24',
-                        'bey-accent': '#38bdf8',
+                        'bey-dark': '#141416',
+                        'bey-card': '#201d20',
+                        'bey-border': '#454045',
+                        'bey-gold': '#f5f5f5',
+                        'bey-accent': '#ff697c',
                     },
                     fontFamily: {
                         sans: ['Inter', 'sans-serif'],
@@ -35,16 +35,30 @@
         }
     </script>
     <style>
+        :root { color-scheme: dark; }
+        body {
+            background-image: radial-gradient(ellipse at 90% 0, #64132566, transparent 44rem),
+                              repeating-linear-gradient(135deg, #ffffff06 0 1px, transparent 1px 12px);
+        }
+        header { box-shadow: inset 0 3px #e83d54, 0 10px 30px #0007; }
+        header h1 { flex-wrap: wrap; text-wrap: balance; }
+        nav button {
+            clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+        }
+        nav button:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+        .c-match-label { color: #dedbdd; font-size: .6875rem; font-weight: 700; }
+        .c-source { color: #d0cbcf; }
+
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #0b0f19; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
-        .glow-gold { text-shadow: 0 0 12px rgba(251, 191, 36, 0.6); }
-        .glow-blue { text-shadow: 0 0 12px rgba(56, 189, 248, 0.6); }
+        ::-webkit-scrollbar-track { background: #141416; }
+        ::-webkit-scrollbar-thumb { background: #514a51; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #e83d54; }
+        .glow-white { text-shadow: 0 0 12px rgba(255, 255, 255, 0.6); }
+        .glow-red { text-shadow: 0 0 12px rgba(232, 61, 84, 0.6); }
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="bg-bey-dark text-slate-100 font-sans min-h-screen flex flex-col selection:bg-bey-accent selection:text-bey-dark">
+<body class="bg-bey-dark text-neutral-100 font-sans min-h-screen flex flex-col selection:bg-bey-accent selection:text-bey-dark">
 
     <!-- Toast Notification Banner -->
     <div id="toast" class="fixed top-5 right-5 z-50 transform translate-x-full transition-all duration-300 bg-bey-card border border-bey-gold/40 text-bey-gold px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-2 text-sm font-semibold">
@@ -61,25 +75,25 @@
                     <a href="index.html" class="flex items-center justify-center w-10 h-10 rounded-xl bg-bey-dark border border-bey-gold/40 text-bey-gold hover:bg-bey-gold hover:text-bey-dark transition-all shadow-md group" title="回到首頁">
                         <i class="fa-solid fa-house text-sm group-hover:scale-110 transition-transform"></i>
                     </a>
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-500 to-red-400 flex items-center justify-center shadow-lg shadow-red-500/20">
                         <i class="fa-solid fa-burst text-bey-dark text-xl"></i>
                     </div>
                     <div>
-                        <h1 class="font-orbitron font-black tracking-wider text-base sm:text-lg bg-gradient-to-r from-white via-slate-200 to-bey-gold bg-clip-text text-transparent flex items-center gap-2">
-                            BEYBLADE X
+                        <h1 class="font-orbitron font-black tracking-wider text-base sm:text-lg bg-gradient-to-r from-white via-neutral-200 to-bey-gold bg-clip-text text-transparent flex items-center gap-2">
+                            A7 Arena陀螺競技場
                             <!-- 雲端連線狀態指示燈 -->
-                            <span id="cloud-status-badge" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-amber-500 text-slate-950 shadow-2xs font-sans">
+                            <span id="cloud-status-badge" class="text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-red-500 text-neutral-950 shadow-2xs font-sans">
                                 <i class="fa-solid fa-cloud-slash text-[10px]"></i>
                                 <span id="cloud-status-text">本機模式</span>
                             </span>
                         </h1>
-                        <p class="text-[10px] text-slate-400 font-orbitron tracking-widest uppercase">陀螺賽事管理系統 (雲端即時同步)</p>
+                        <p class="text-[10px] text-neutral-400 font-orbitron tracking-widest uppercase">陀螺賽事管理系統 (雲端即時同步)</p>
                     </div>
                 </div>
 
                 <!-- Header Utilities -->
                 <div class="flex items-center space-x-2">
-                    <button onclick="openCloudModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
+                    <button onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
                         <i class="fa-solid fa-cloud"></i><span>雲端設定</span>
                     </button>
                 </div>
@@ -90,19 +104,19 @@
                 <button onclick="switchTab('A')" id="navA" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-accent text-bey-dark shadow-md">
                     <i class="fa-solid fa-users text-sm"></i><span>A 選手</span>
                 </button>
-                <button onclick="switchTab('B')" id="navB" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent">
+                <button onclick="switchTab('B')" id="navB" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent">
                     <i class="fa-solid fa-shuffle text-sm"></i><span>B 抽籤</span>
                 </button>
-                <button onclick="switchTab('C')" id="navC" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent">
+                <button onclick="switchTab('C')" id="navC" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent">
                     <i class="fa-solid fa-sitemap text-sm"></i><span>C 淘汰</span>
                 </button>
-                <button onclick="switchTab('D')" id="navD" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent">
+                <button onclick="switchTab('D')" id="navD" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent">
                     <i class="fa-solid fa-trophy text-sm"></i><span>D 決賽</span>
                 </button>
-                <button onclick="switchTab('E')" id="navE" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent">
+                <button onclick="switchTab('E')" id="navE" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent">
                     <i class="fa-solid fa-user-check text-sm"></i><span>E 選手抽選</span>
                 </button>
-                <button onclick="switchTab('F')" id="navF" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent">
+                <button onclick="switchTab('F')" id="navF" class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent">
                     <i class="fa-solid fa-dice text-sm"></i><span>F 號碼抽獎</span>
                 </button>
             </nav>
@@ -125,10 +139,10 @@
                         </div>
                         <div class="space-y-3">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-400 mb-1">選手姓名 / 暱稱</label>
+                                <label class="block text-xs font-semibold text-neutral-400 mb-1">選手姓名 / 暱稱</label>
                                 <input type="text" id="singlePlayerName" placeholder="例如：陀螺小達人" class="w-full bg-bey-dark border border-bey-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-bey-accent">
                             </div>
-                            <button onclick="addSinglePlayer()" class="w-full py-2.5 bg-gradient-to-r from-bey-accent to-blue-600 hover:from-blue-500 hover:to-blue-700 text-bey-dark font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all">
+                            <button onclick="addSinglePlayer()" class="w-full py-2.5 bg-gradient-to-r from-bey-accent to-red-600 hover:from-red-500 hover:to-red-700 text-bey-dark font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all">
                                 確認新增選手
                             </button>
                         </div>
@@ -139,15 +153,15 @@
                             <h2 class="font-orbitron font-bold text-sm text-bey-accent flex items-center space-x-2">
                                 <i class="fa-solid fa-list-check"></i><span>批量匯入選手</span>
                             </h2>
-                            <span class="text-[10px] text-slate-400">一行一個姓名</span>
+                            <span class="text-[10px] text-neutral-400">一行一個姓名</span>
                         </div>
                         <div class="space-y-3">
                             <textarea id="batchPlayerInput" rows="5" placeholder="選手A&#10;選手B&#10;選手C" class="w-full bg-bey-dark border border-bey-border rounded-xl p-3 text-xs focus:outline-none focus:border-bey-accent"></textarea>
                             <div class="flex space-x-2">
-                                <button onclick="handleBatchImport()" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs rounded-xl transition-all">
+                                <button onclick="handleBatchImport()" class="flex-1 py-2.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white font-bold text-xs rounded-xl transition-all">
                                     批量登入
                                 </button>
-                                <button onclick="loadSampleData()" class="px-3 py-2.5 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 border border-amber-500/30 font-bold text-xs rounded-xl transition-all">
+                                <button onclick="loadSampleData()" class="px-3 py-2.5 bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 font-bold text-xs rounded-xl transition-all">
                                     載入範例
                                 </button>
                             </div>
@@ -165,13 +179,13 @@
                             </h2>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button onclick="markAllPaid(true)" class="px-2.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 font-bold text-xs rounded-lg transition-all">
+                            <button onclick="markAllPaid(true)" class="px-2.5 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-400 font-bold text-xs rounded-lg transition-all">
                                 全部已付費
                             </button>
-                            <button onclick="markAllPaid(false)" class="px-2.5 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-400 font-bold text-xs rounded-lg transition-all">
+                            <button onclick="markAllPaid(false)" class="px-2.5 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-400 font-bold text-xs rounded-lg transition-all">
                                 全部未付費
                             </button>
-                            <button onclick="copyPlayerNamesOnly()" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 font-bold text-xs rounded-lg transition-all flex items-center space-x-1">
+                            <button onclick="copyPlayerNamesOnly()" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-400 font-bold text-xs rounded-lg transition-all flex items-center space-x-1">
                                 <i class="fa-solid fa-copy"></i><span>複製選手名單與編號</span>
                             </button>
                             <button onclick="clearAllPlayers()" class="px-3 py-1.5 bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-400 font-bold text-xs rounded-lg transition-all">
@@ -183,7 +197,7 @@
                     <!-- Search Filter -->
                     <div class="py-3">
                         <div class="relative">
-                            <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                            <i class="fa-solid fa-search absolute left-3 top-2.5 text-neutral-500 text-xs"></i>
                             <input type="text" id="playerSearchInput" oninput="renderPlayerTable()" placeholder="搜尋選手姓名..." class="w-full bg-bey-dark border border-bey-border rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-bey-accent">
                         </div>
                     </div>
@@ -191,7 +205,7 @@
                     <!-- Scrollable Table Container -->
                     <div class="flex-grow overflow-y-auto rounded-xl border border-bey-border/60">
                         <table class="w-full text-left border-collapse">
-                            <thead class="bg-bey-dark/90 sticky top-0 text-[11px] font-orbitron text-slate-400 border-b border-bey-border">
+                            <thead class="bg-bey-dark/90 sticky top-0 text-[11px] font-orbitron text-neutral-400 border-b border-bey-border">
                                 <tr>
                                     <th class="p-3">編號</th>
                                     <th class="p-3">選手姓名</th>
@@ -216,10 +230,10 @@
                         <h2 class="font-orbitron font-bold text-base text-bey-gold flex items-center space-x-2">
                             <i class="fa-solid fa-shuffle"></i><span>賽制抽籤與號碼分配</span>
                         </h2>
-                        <p class="text-xs text-slate-400 mt-1">選擇賽事總人數規模，系統將隨機抽號並自動補齊輪空 (BYE)。</p>
+                        <p class="text-xs text-neutral-400 mt-1">選擇賽事總人數規模，系統將隨機抽號並自動補齊輪空 (BYE)。</p>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button onclick="refreshPageBData()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-all">
+                        <button onclick="refreshPageBData()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-all">
                             <i class="fa-solid fa-rotate"></i><span>重新整理數據</span>
                         </button>
                     </div>
@@ -227,9 +241,9 @@
 
                 <!-- 賽制選擇 -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <button onclick="setTournamentSize(16)" id="sizeBtn16" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">16 人賽制</div><div class="text-[11px] text-slate-400 mt-1">取前4強循環</div></button>
-                    <button onclick="setTournamentSize(24)" id="sizeBtn24" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">24 人賽制</div><div class="text-[11px] text-slate-400 mt-1">取前3強循環</div></button>
-                    <div id="customSizeCard" class="p-3 rounded-xl border border-bey-border bg-bey-dark space-y-2"><label for="customTournamentSize" class="block font-bold text-sm text-bey-gold">自訂人數賽制</label><div class="flex gap-2"><input id="customTournamentSize" type="number" min="2" max="128" value="16" inputmode="numeric" class="w-full min-w-0 bg-bey-card border border-slate-600 rounded-lg px-2 py-2 text-white text-sm" aria-label="自訂參賽人數"><button onclick="applyCustomTournamentSize()" class="shrink-0 bg-bey-accent text-bey-dark font-bold rounded-lg px-3 text-xs">套用</button></div><p class="text-[10px] text-slate-400">2～128 人；每輪僅補足偶數籤位，直到決賽名額</p></div>
+                    <button onclick="setTournamentSize(16)" id="sizeBtn16" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">16 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">取前4強循環</div></button>
+                    <button onclick="setTournamentSize(24)" id="sizeBtn24" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">24 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">取前3強循環</div></button>
+                    <div id="customSizeCard" class="p-3 rounded-xl border border-bey-border bg-bey-dark space-y-2"><label for="customTournamentSize" class="block font-bold text-sm text-bey-gold">自訂人數賽制</label><div class="flex gap-2"><input id="customTournamentSize" type="number" min="2" max="128" value="16" inputmode="numeric" class="w-full min-w-0 bg-bey-card border border-neutral-600 rounded-lg px-2 py-2 text-white text-sm" aria-label="自訂參賽人數"><button onclick="applyCustomTournamentSize()" class="shrink-0 bg-bey-accent text-bey-dark font-bold rounded-lg px-3 text-xs">套用</button></div><p class="text-[10px] text-neutral-400">2～128 人；每輪僅補足偶數籤位，直到決賽名額</p></div>
                 </div>
 
                 <!-- Action & Status Bar -->
@@ -238,16 +252,16 @@
                         <div>當前選定規模：<span id="currentSizeLabel" class="font-bold text-bey-gold font-orbitron">16 人賽制</span></div>
                         <div>有效報名選手：<span id="activePlayerCountLabel" class="font-bold text-bey-accent font-orbitron">0</span> 人 (優先抽取已繳費選手)</div>
                     </div>
-                    <button onclick="executeShuffleAndAssign()" class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-bey-dark font-orbitron font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2">
+                    <button onclick="executeShuffleAndAssign()" class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-red-500 to-red-400 hover:from-red-400 hover:to-red-400 text-bey-dark font-orbitron font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-dice text-sm"></i><span>開始隨機抽籤分組</span>
                     </button>
                 </div>
 
                 <!-- Assigned Seed List Preview -->
                 <div class="space-y-3">
-                    <h3 class="font-orbitron font-bold text-xs text-slate-300">已分配號碼籤表 (含輪空隨機分佈)</h3>
+                    <h3 class="font-orbitron font-bold text-xs text-neutral-300">已分配號碼籤表 (含輪空隨機分佈)</h3>
                     <div id="assignedSeedGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 max-h-[400px] overflow-y-auto p-1">
-                        <div class="col-span-full text-center py-8 text-slate-500 text-xs">尚未進行抽籤，請點擊上方按鈕開始。</div>
+                        <div class="col-span-full text-center py-8 text-neutral-500 text-xs">尚未進行抽籤，請點擊上方按鈕開始。</div>
                     </div>
                 </div>
             </div>
@@ -257,8 +271,8 @@
         <section id="pageC" class="space-y-6 hidden">
             <div class="bg-bey-card border border-bey-border rounded-2xl p-5 space-y-3">
                 <h2 class="font-bold text-bey-accent">📡 即時查詢公開設定</h2>
-                <p class="text-xs text-slate-400">開放後即時更新；關閉不影響本頁資料。請先確認雲端已連線。</p>
-                <div class="flex flex-wrap gap-3"><button id="publicCBtn" onclick="togglePublic('c')" class="px-4 py-3 rounded-xl font-bold bg-slate-700 text-white">C 頁對戰樹：關閉</button><button id="publicDBtn" onclick="togglePublic('d')" class="px-4 py-3 rounded-xl font-bold bg-slate-700 text-white">D 頁決賽：關閉</button><button onclick="startNewPublicContest()" class="px-4 py-3 rounded-xl font-bold bg-rose-700 text-white">開始新比賽（關閉公開）</button></div>
+                <p class="text-xs text-neutral-400">開放後即時更新；關閉不影響本頁資料。請先確認雲端已連線。</p>
+                <div class="flex flex-wrap gap-3"><button id="publicCBtn" onclick="togglePublic('c')" class="px-4 py-3 rounded-xl font-bold bg-neutral-700 text-white">C 頁對戰樹：關閉</button><button id="publicDBtn" onclick="togglePublic('d')" class="px-4 py-3 rounded-xl font-bold bg-neutral-700 text-white">D 頁決賽：關閉</button><button onclick="startNewPublicContest()" class="px-4 py-3 rounded-xl font-bold bg-rose-700 text-white">開始新比賽（關閉公開）</button></div>
             </div>
             <div class="bg-bey-card border border-bey-border rounded-2xl p-6 shadow-xl space-y-4">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-bey-border pb-4 gap-3">
@@ -266,31 +280,25 @@
                         <h2 class="font-orbitron font-bold text-base text-bey-accent flex items-center space-x-2">
                             <i class="fa-solid fa-sitemap"></i><span>淘汰賽對戰樹狀圖 (限顯示前三輪)</span>
                         </h2>
-                        <p class="text-xs text-slate-400 mt-1">每輪結束後重新隨機配對下一輪；點擊對戰卡片可計分，確認勝者後自動更新賽程。</p>
+                        <p class="text-xs text-neutral-400 mt-1">抽籤後列出所有輪次。相鄰場次勝者依序晉級，雙方就位後即可計分。</p>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button onclick="confirmBracketReset()" class="px-4 py-2 bg-gradient-to-r from-bey-accent to-blue-600 hover:from-blue-500 hover:to-blue-700 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
-                            重新初始化對戰樹
+                        <button onclick="confirmBracketReset()" class="px-4 py-2 bg-gradient-to-r from-bey-accent to-red-600 hover:from-red-500 hover:to-red-700 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
+                            重置 C 頁比分
                         </button>
                     </div>
                 </div>
 
                 <div class="bg-bey-dark/70 border border-bey-border rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3"><div class="font-bold text-sm text-bey-gold"><i class="fa-solid fa-right-left mr-2"></i>手動對調選手</div><button id="toggleTreeSwapBtn" onclick="toggleTreeSwapMode()" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">開啟對調模式</button></div>
-                    <p id="treeSwapHint" class="text-xs text-slate-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位；對調保留現有配對、比分與勝負紀錄。</p>
-                    <div id="treeSwapActions" class="hidden flex flex-wrap gap-2 items-center"><span id="treeSwapSelection" class="text-xs text-bey-gold flex-1">尚未選取選手</span><button onclick="confirmTreeSwap()" class="bg-amber-400 text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">確認對調</button><button onclick="clearTreeSwapSelection()" class="bg-slate-700 text-white rounded-lg px-4 py-2 text-xs font-bold">清除選取</button></div>
-                </div>
-
-                <div class="bg-bey-dark/70 border border-amber-500/40 rounded-xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center gap-3"><span class="font-bold text-sm text-bey-gold">第一輪復活挑戰</span><button onclick="enableRevival()" id="revivalEnable" class="bg-amber-400 text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">啟用復活模式</button></div>
-                    <p id="revivalStatus" class="text-xs text-slate-400">啟用後，第一輪結束會等待選擇復活選手或無人復活，再安排第二輪。請在第二輪開始前啟用。</p>
-                    <div id="revivalControls" class="hidden flex flex-wrap gap-2"><select id="revivalPlayer" class="bg-bey-card border border-slate-600 rounded-lg px-3 py-2 text-sm text-white"></select><button onclick="decideRevival(true)" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">確認復活</button><button onclick="decideRevival(false)" class="bg-slate-700 text-white rounded-lg px-4 py-2 text-xs font-bold">無人復活</button></div>
+                    <p id="treeSwapHint" class="text-xs text-neutral-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位。與輪空交換時，受影響的場次會重置比分。</p>
+                    <div id="treeSwapActions" class="hidden flex flex-wrap gap-2 items-center"><span id="treeSwapSelection" class="text-xs text-bey-gold flex-1">尚未選取選手</span><button onclick="confirmTreeSwap()" class="bg-red-400 text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">確認對調</button><button onclick="clearTreeSwapSelection()" class="bg-neutral-700 text-white rounded-lg px-4 py-2 text-xs font-bold">清除選取</button></div>
                 </div>
 
                 <!-- Horizontal Scrollable Bracket Area -->
                 <div class="overflow-x-auto pb-4 pt-2">
-                    <div id="bracketTreeContainer" class="flex items-center space-x-8 min-w-max px-2">
-                        <div class="text-slate-500 text-xs py-12 text-center w-full">請先至 B 頁面完成抽籤並初始化對戰樹。</div>
+                    <div id="bracketTreeContainer" class="flex items-stretch space-x-8 min-w-max px-2">
+                        <div class="text-neutral-500 text-xs py-12 text-center w-full">請先至 B 頁面完成抽籤並初始化對戰樹。</div>
                     </div>
                 </div>
             </div>
@@ -304,7 +312,7 @@
                         <h2 class="font-orbitron font-bold text-base text-bey-gold flex items-center space-x-2">
                             <i class="fa-solid fa-trophy"></i><span>決賽對戰區 (冠亞季殿)</span>
                         </h2>
-                        <p class="text-xs text-slate-400 mt-1">4 人決賽隨機配對，兩場準決賽勝者爭冠亞、敗者爭季殿；2 人及 3 人模式維持原規則。</p>
+                        <p class="text-xs text-neutral-400 mt-1">4 人決賽隨機配對，兩場準決賽勝者爭冠亞、敗者爭季殿；2 人及 3 人模式維持原規則。</p>
                     </div>
                     <div class="flex items-center space-x-2">
                         <select id="roundRobinTypeSelect" class="bg-bey-dark border border-bey-border rounded-xl px-3 py-2 text-xs font-bold text-bey-gold focus:outline-none focus:border-bey-accent">
@@ -312,7 +320,7 @@
                             <option value="3">3人循環賽</option>
                             <option value="4" selected>4人淘汰排名賽 (冠亞季殿)</option>
                         </select>
-                        <button onclick="generateRoundRobinFromC()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
+                        <button onclick="generateRoundRobinFromC()" class="px-4 py-2 bg-gradient-to-r from-red-500 to-red-400 hover:from-red-400 hover:to-red-400 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
                             讀取 C 頁面晉級者建立決賽
                         </button>
                         <button onclick="clearRoundRobinData()" class="px-3 py-2 bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-400 font-bold text-xs rounded-xl transition-all">
@@ -324,9 +332,9 @@
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Left: Round Robin Matches -->
                     <div class="lg:col-span-2 space-y-4">
-                        <h3 class="font-orbitron font-bold text-xs text-slate-300">決賽對戰清單</h3>
+                        <h3 class="font-orbitron font-bold text-xs text-neutral-300">決賽對戰清單</h3>
                         <div id="rrMatchesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="col-span-full py-12 text-center text-slate-500 bg-bey-dark/60 rounded-xl border border-bey-border">
+                            <div class="col-span-full py-12 text-center text-neutral-500 bg-bey-dark/60 rounded-xl border border-bey-border">
                                 <i class="fa-solid fa-trophy text-3xl mb-2 block"></i>
                                 尚未建立決賽，請點擊上方讀取 C 頁面晉級者
                             </div>
@@ -335,9 +343,9 @@
 
                     <!-- Right: Leaderboard & Podium -->
                     <div class="space-y-4">
-                        <h3 class="font-orbitron font-bold text-xs text-slate-300">決賽排名與領獎台</h3>
+                        <h3 class="font-orbitron font-bold text-xs text-neutral-300">決賽排名與領獎台</h3>
                         <div id="rrLeaderboard" class="bg-bey-dark border border-bey-border rounded-xl p-4 space-y-3">
-                            <p class="text-xs text-slate-500 text-center py-4">循環賽名單尚未產生</p>
+                            <p class="text-xs text-neutral-500 text-center py-4">循環賽名單尚未產生</p>
                         </div>
                     </div>
                 </div>
@@ -351,26 +359,26 @@
                     <h2 class="font-orbitron font-bold text-lg text-bey-gold flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-user-check"></i><span>參賽選手隨機抽選</span>
                     </h2>
-                    <p class="text-xs text-slate-400 mt-2">讀取 A 頁面目前的參賽選手名單，隨機抽出一位選手。</p>
+                    <p class="text-xs text-neutral-400 mt-2">讀取 A 頁面目前的參賽選手名單，隨機抽出一位選手。</p>
                 </div>
 
                 <div class="bg-bey-dark/60 border border-bey-border rounded-2xl p-5 text-center">
-                    <div class="text-xs text-slate-400 mb-2">目前 A 頁面選手人數</div>
+                    <div class="text-xs text-neutral-400 mb-2">目前 A 頁面選手人數</div>
                     <div id="fPlayerCount" class="font-orbitron font-black text-3xl text-bey-accent">0 人</div>
                 </div>
 
-                <div class="bg-gradient-to-b from-bey-dark to-slate-900 border border-bey-border rounded-3xl p-8 text-center shadow-inner">
-                    <div class="text-xs font-orbitron text-slate-400 uppercase tracking-widest">隨機抽選結果</div>
-                    <div id="fRandomPlayerDisplay" class="font-orbitron font-black text-3xl sm:text-5xl text-bey-gold glow-gold py-8 break-words">尚未抽選</div>
-                    <div id="fRandomPlayerSubText" class="text-xs text-slate-500">按下按鈕即可抽出一名尚未抽過的參賽選手</div>
-                    <div id="fDrawnPlayerCount" class="text-xs text-slate-400 mt-3">已抽選：0 人</div>
+                <div class="bg-gradient-to-b from-bey-dark to-neutral-900 border border-bey-border rounded-3xl p-8 text-center shadow-inner">
+                    <div class="text-xs font-orbitron text-neutral-400 uppercase tracking-widest">隨機抽選結果</div>
+                    <div id="fRandomPlayerDisplay" class="font-orbitron font-black text-3xl sm:text-5xl text-bey-gold glow-white py-8 break-words">尚未抽選</div>
+                    <div id="fRandomPlayerSubText" class="text-xs text-neutral-500">按下按鈕即可抽出一名尚未抽過的參賽選手</div>
+                    <div id="fDrawnPlayerCount" class="text-xs text-neutral-400 mt-3">已抽選：0 人</div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-3">
-                    <button id="fDrawButton" onclick="executeRandomPlayerDraw()" class="flex-1 w-full py-4 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-bey-dark font-orbitron font-black text-sm uppercase tracking-wider rounded-xl shadow-xl transition-all flex items-center justify-center space-x-2">
+                    <button id="fDrawButton" onclick="executeRandomPlayerDraw()" class="flex-1 w-full py-4 bg-gradient-to-r from-red-500 via-red-400 to-red-500 hover:from-red-400 hover:to-red-400 text-bey-dark font-orbitron font-black text-sm uppercase tracking-wider rounded-xl shadow-xl transition-all flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-wand-magic-sparkles text-base"></i><span>隨機抽選一名選手</span>
                     </button>
-                    <button onclick="resetRandomPlayerDraw()" class="px-5 py-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold text-xs rounded-xl transition-all">重新抽選</button>
+                    <button onclick="resetRandomPlayerDraw()" class="px-5 py-4 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-neutral-300 font-bold text-xs rounded-xl transition-all">重新抽選</button>
                 </div>
             </div>
         </section>
@@ -382,42 +390,42 @@
                     <h2 class="font-orbitron font-bold text-lg text-bey-gold flex items-center justify-center sm:justify-start space-x-2">
                         <i class="fa-solid fa-dice"></i><span>隨機號碼抽獎專區</span>
                     </h2>
-                    <p class="text-xs text-slate-400 mt-1">自訂號碼區間範圍，已抽出的號碼不會重複中獎；按「重設」才會重新開放。</p>
+                    <p class="text-xs text-neutral-400 mt-1">自訂號碼區間範圍，已抽出的號碼不會重複中獎；按「重設」才會重新開放。</p>
                 </div>
 
                 <!-- 範圍設定表單 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-bey-dark/60 p-5 rounded-2xl border border-bey-border">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">最小號碼 (起點)</label>
+                        <label class="block text-xs font-semibold text-neutral-300 mb-1.5">最小號碼 (起點)</label>
                         <input type="number" id="lotteryMin" value="1" class="w-full bg-bey-dark border border-bey-border rounded-xl px-4 py-2.5 text-sm font-orbitron font-bold text-bey-accent focus:outline-none focus:border-bey-accent">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">最大號碼 (終點)</label>
+                        <label class="block text-xs font-semibold text-neutral-300 mb-1.5">最大號碼 (終點)</label>
                         <input type="number" id="lotteryMax" value="100" class="w-full bg-bey-dark border border-bey-border rounded-xl px-4 py-2.5 text-sm font-orbitron font-bold text-bey-accent focus:outline-none focus:border-bey-accent">
                     </div>
                 </div>
 
                 <!-- 抽獎結果顯示區 -->
-                <div class="bg-gradient-to-b from-bey-dark to-slate-900 border border-bey-border rounded-3xl p-8 text-center space-y-4 shadow-inner relative overflow-hidden">
+                <div class="bg-gradient-to-b from-bey-dark to-neutral-900 border border-bey-border rounded-3xl p-8 text-center space-y-4 shadow-inner relative overflow-hidden">
                     <div class="absolute -top-10 -right-10 w-32 h-32 bg-bey-gold/5 rounded-full blur-2xl pointer-events-none"></div>
-                    <div class="text-xs font-orbitron text-slate-400 uppercase tracking-widest">抽獎結果</div>
-                    <div id="lotteryResultDisplay" class="font-orbitron font-black text-6xl sm:text-7xl text-bey-gold glow-gold tracking-wider py-4">
+                    <div class="text-xs font-orbitron text-neutral-400 uppercase tracking-widest">抽獎結果</div>
+                    <div id="lotteryResultDisplay" class="font-orbitron font-black text-6xl sm:text-7xl text-bey-gold glow-white tracking-wider py-4">
                         --
                     </div>
-                    <div id="lotterySubText" class="text-xs text-slate-500">請設定號碼區間並點擊下方按鈕開始抽獎</div>
+                    <div id="lotterySubText" class="text-xs text-neutral-500">請設定號碼區間並點擊下方按鈕開始抽獎</div>
                 </div>
 
                 <div class="bg-bey-dark/60 border border-bey-border rounded-xl p-4 space-y-2">
                     <div id="lotteryDrawCount" class="text-xs text-bey-accent font-bold">已抽出 0 個號碼</div>
-                    <div id="lotteryDrawHistory" class="text-xs text-slate-400 break-words">尚無抽獎紀錄</div>
+                    <div id="lotteryDrawHistory" class="text-xs text-neutral-400 break-words">尚無抽獎紀錄</div>
                 </div>
 
                 <!-- 控制按鈕 -->
                 <div class="flex flex-col sm:flex-row gap-3 pt-2">
-                    <button id="lotteryDrawButton" onclick="executeNumberLottery()" class="flex-1 py-4 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-bey-dark font-orbitron font-black text-sm uppercase tracking-wider rounded-xl shadow-xl transition-all flex items-center justify-center space-x-2">
+                    <button id="lotteryDrawButton" onclick="executeNumberLottery()" class="flex-1 py-4 bg-gradient-to-r from-red-500 via-red-400 to-red-500 hover:from-red-400 hover:to-red-400 text-bey-dark font-orbitron font-black text-sm uppercase tracking-wider rounded-xl shadow-xl transition-all flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-wand-magic-sparkles text-base"></i><span>開始隨機抽獎</span>
                     </button>
-                    <button onclick="resetLottery()" class="px-5 py-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold text-xs rounded-xl transition-all">
+                    <button onclick="resetLottery()" class="px-5 py-4 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-neutral-300 font-bold text-xs rounded-xl transition-all">
                         重設
                     </button>
                 </div>
@@ -427,26 +435,26 @@
     </main>
 
     <!-- ==================== CLOUD SETTINGS MODAL ==================== -->
-    <div id="cloudModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div id="cloudModal" class="fixed inset-0 z-50 bg-neutral-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-bey-card border border-bey-border rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-bey-border pb-3">
                 <h3 class="text-base font-bold text-white flex items-center gap-2 font-orbitron">
                     <i class="fa-solid fa-cloud text-bey-accent"></i> Firebase 即時雲端同步設定
                 </h3>
-                <button onclick="closeCloudModal()" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button onclick="closeCloudModal()" class="text-neutral-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <p class="text-xs text-slate-400">請貼上從 Firebase 專案設定中複製的 JSON 設定碼。設定完成後，不同裝置開啟此網頁即可自動雙向同步賽事資料。</p>
+            <p class="text-xs text-neutral-400">請貼上從 Firebase 專案設定中複製的 JSON 設定碼。設定完成後，不同裝置開啟此網頁即可自動雙向同步賽事資料。</p>
             <div>
-                <label class="block font-bold text-slate-300 mb-1.5 text-xs">Firebase Config (JSON 格式)</label>
+                <label class="block font-bold text-neutral-300 mb-1.5 text-xs">Firebase Config (JSON 格式)</label>
                 <textarea id="cloudConfigText" rows="6" placeholder='{
   "apiKey": "...",
   "databaseURL": "https://...",
   "projectId": "..."
-}' class="w-full bg-bey-dark border border-bey-border rounded-xl p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-bey-accent"></textarea>
+}' class="w-full bg-bey-dark border border-bey-border rounded-xl p-3 font-mono text-xs text-neutral-200 focus:outline-none focus:border-bey-accent"></textarea>
             </div>
             <div class="flex justify-end gap-2.5 pt-3 border-t border-bey-border">
-                <button onclick="closeCloudModal()" class="px-4 py-2 border border-bey-border rounded-xl font-bold text-xs text-slate-400 hover:text-white">取消</button>
-                <button onclick="saveCloudConfig()" class="px-5 py-2 bg-bey-accent text-bey-dark rounded-xl font-bold text-xs shadow-md hover:bg-sky-400">儲存並連線</button>
+                <button onclick="closeCloudModal()" class="px-4 py-2 border border-bey-border rounded-xl font-bold text-xs text-neutral-400 hover:text-white">取消</button>
+                <button onclick="saveCloudConfig()" class="px-5 py-2 bg-bey-accent text-bey-dark rounded-xl font-bold text-xs shadow-md hover:bg-red-400">儲存並連線</button>
             </div>
         </div>
     </div>
@@ -456,7 +464,7 @@
         <div class="bg-bey-card border border-bey-border rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
             <div class="flex items-center justify-between border-b border-bey-border pb-4">
                 <h3 id="modalMatchTitle" class="font-orbitron font-bold text-base sm:text-lg text-bey-gold">對戰計分</h3>
-                <button onclick="closeMatchModal()" class="text-slate-400 hover:text-white text-xl p-2"><i class="fa-solid fa-xmark"></i></button>
+                <button onclick="closeMatchModal()" class="text-neutral-400 hover:text-white text-xl p-2"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="grid grid-cols-5 gap-4 items-center text-center">
@@ -472,13 +480,13 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                         <button onclick="displayCScore(1, -1)" class="py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs font-bold rounded-xl transition-all">-1分</button>
-                        <button onclick="displayCFault(1)" id="modalP1FaultBtn" class="py-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
+                        <button onclick="displayCFault(1)" id="modalP1FaultBtn" class="py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
                     </div>
-                    <button onclick="displayCWinner(1)" class="w-full py-2.5 bg-bey-gold hover:bg-yellow-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P1 勝出</button>
+                    <button onclick="displayCWinner(1)" class="w-full py-2.5 bg-bey-gold hover:bg-red-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P1 勝出</button>
                 </div>
 
                 <!-- VS -->
-                <div class="col-span-1 flex flex-col items-center gap-2"><button onclick="swapModalSides()" class="bg-slate-700 border border-bey-accent/40 text-bey-accent rounded-lg px-2 py-2 text-[11px] font-bold" title="左右選手交換位置"><i class="fa-solid fa-right-left"></i><span class="block">交換</span></button><span class="font-orbitron font-black text-slate-400 text-lg">VS</span></div>
+                <div class="col-span-1 flex flex-col items-center gap-2"><button onclick="swapModalSides()" class="bg-neutral-700 border border-bey-accent/40 text-bey-accent rounded-lg px-2 py-2 text-[11px] font-bold" title="左右選手交換位置"><i class="fa-solid fa-right-left"></i><span class="block">交換</span></button><span class="font-orbitron font-black text-neutral-400 text-lg">VS</span></div>
 
                 <!-- Player 2 -->
                 <div class="col-span-2 space-y-3 bg-bey-dark/70 border border-bey-border p-4 sm:p-5 rounded-2xl">
@@ -492,14 +500,14 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                         <button onclick="displayCScore(2, -1)" class="py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs font-bold rounded-xl transition-all">-1分</button>
-                        <button onclick="displayCFault(2)" id="modalP2FaultBtn" class="py-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
+                        <button onclick="displayCFault(2)" id="modalP2FaultBtn" class="py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
                     </div>
-                    <button onclick="displayCWinner(2)" class="w-full py-2.5 bg-bey-gold hover:bg-yellow-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P2 勝出</button>
+                    <button onclick="displayCWinner(2)" class="w-full py-2.5 bg-bey-gold hover:bg-red-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P2 勝出</button>
                 </div>
             </div>
 
             <div class="flex justify-end pt-3">
-                <button onclick="closeMatchModal()" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold rounded-xl transition-all">關閉並儲存</button>
+                <button onclick="closeMatchModal()" class="px-6 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-xs sm:text-sm font-bold rounded-xl transition-all">關閉並儲存</button>
             </div>
         </div>
     </div>
@@ -509,7 +517,7 @@
         <div class="bg-bey-card border border-bey-border rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
             <div class="flex items-center justify-between border-b border-bey-border pb-4">
                 <h3 id="modalDMatchTitle" class="font-orbitron font-bold text-base sm:text-lg text-bey-gold">循環對戰計分</h3>
-                <button onclick="closeDMatchModal()" class="text-slate-400 hover:text-white text-xl p-2"><i class="fa-solid fa-xmark"></i></button>
+                <button onclick="closeDMatchModal()" class="text-neutral-400 hover:text-white text-xl p-2"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="grid grid-cols-5 gap-4 items-center text-center">
@@ -524,12 +532,12 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                         <button onclick="displayDScore(1, -1)" class="py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs font-bold rounded-xl transition-all">-1分</button>
-                        <button onclick="displayDFault(1)" id="modalDP1FaultBtn" class="py-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
+                        <button onclick="displayDFault(1)" id="modalDP1FaultBtn" class="py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
                     </div>
-                    <button onclick="displayDWinner(1)" class="w-full py-2.5 bg-bey-gold hover:bg-yellow-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P1 勝出</button>
+                    <button onclick="displayDWinner(1)" class="w-full py-2.5 bg-bey-gold hover:bg-red-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P1 勝出</button>
                 </div>
 
-                <div class="col-span-1 flex flex-col items-center gap-2"><button onclick="swapDModalSides()" class="bg-slate-700 border border-bey-accent/40 text-bey-accent rounded-lg px-2 py-2 text-[11px] font-bold" title="左右選手交換位置"><i class="fa-solid fa-right-left"></i><span class="block">交換</span></button><span class="font-orbitron font-black text-slate-400 text-lg">VS</span></div>
+                <div class="col-span-1 flex flex-col items-center gap-2"><button onclick="swapDModalSides()" class="bg-neutral-700 border border-bey-accent/40 text-bey-accent rounded-lg px-2 py-2 text-[11px] font-bold" title="左右選手交換位置"><i class="fa-solid fa-right-left"></i><span class="block">交換</span></button><span class="font-orbitron font-black text-neutral-400 text-lg">VS</span></div>
 
                 <!-- Player 2 -->
                 <div class="col-span-2 space-y-3 bg-bey-dark/70 border border-bey-border p-4 sm:p-5 rounded-2xl">
@@ -542,14 +550,14 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                         <button onclick="displayDScore(2, -1)" class="py-2 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs font-bold rounded-xl transition-all">-1分</button>
-                        <button onclick="displayDFault(2)" id="modalDP2FaultBtn" class="py-2 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
+                        <button onclick="displayDFault(2)" id="modalDP2FaultBtn" class="py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 text-xs font-bold rounded-xl transition-all">失誤記次 (0/2)</button>
                     </div>
-                    <button onclick="displayDWinner(2)" class="w-full py-2.5 bg-bey-gold hover:bg-yellow-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P2 勝出</button>
+                    <button onclick="displayDWinner(2)" class="w-full py-2.5 bg-bey-gold hover:bg-red-400 text-bey-dark font-bold text-xs sm:text-sm rounded-xl shadow-lg mt-2 transition-all">判定 P2 勝出</button>
                 </div>
             </div>
 
             <div class="flex justify-end pt-3">
-                <button onclick="closeDMatchModal()" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold rounded-xl transition-all">關閉並儲存</button>
+                <button onclick="closeDMatchModal()" class="px-6 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-xs sm:text-sm font-bold rounded-xl transition-all">關閉並儲存</button>
             </div>
         </div>
     </div>
@@ -576,6 +584,8 @@
         window.onload = function() {
             document.getElementById('cloudConfigText').value = cloudConfigText;
             loadAllFromStorage();
+            migrateCBracket();
+            selectCFinalFormat();
             initFirebase();
             renderPlayerTable();
             updatePageBUI();
@@ -598,6 +608,12 @@
                 dbRef.on('value', (snapshot) => {
                     const cloudData = snapshot.val();
                     if (cloudData) {
+                        const oldTarget = bracketData.target;
+                        if (activeModalRef.rIdx !== null) {
+                            document.getElementById('matchModal').classList.add('hidden');
+                            activeModalRef = { rIdx: null, mIdx: null };
+                            showToast('雲端賽程已更新，請重新開啟對戰確認比分');
+                        }
                         players = cloudData.players || [];
                         tournamentSize = cloudData.tournamentSize !== undefined ? cloudData.tournamentSize : 16;
                         assignedSeeds = cloudData.assignedSeeds || [];
@@ -606,6 +622,8 @@
                         publicSettings = { c: cloudData.publicSettings?.c === true, d: cloudData.publicSettings?.d === true };
                         renderPublicSettings();
 
+                        migrateCBracket();
+                        if (oldTarget !== bracketData.target) selectCFinalFormat();
                         saveAllToStorage(false);
                         renderPlayerTable();
                         updatePageBUI();
@@ -628,11 +646,11 @@
             const badge = document.getElementById('cloud-status-badge');
             const text = document.getElementById('cloud-status-text');
             if (connected) {
-                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-emerald-500 text-slate-950 shadow-2xs font-sans";
+                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-red-500 text-neutral-950 shadow-2xs font-sans";
                 text.innerText = "雲端即時連線中";
                 badge.querySelector('i').className = "fa-solid fa-cloud text-[10px]";
             } else {
-                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-amber-500 text-slate-950 shadow-2xs font-sans";
+                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-red-500 text-neutral-950 shadow-2xs font-sans";
                 text.innerText = "本機模式";
                 badge.querySelector('i').className = "fa-solid fa-cloud-slash text-[10px]";
             }
@@ -668,7 +686,7 @@
             ['A', 'B', 'C', 'D', 'E', 'F'].forEach(id => {
                 document.getElementById(`page${id}`).classList.add('hidden');
                 const navBtn = document.getElementById(`nav${id}`);
-                navBtn.className = "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-slate-300 hover:text-white hover:border-bey-accent";
+                navBtn.className = "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent";
             });
             document.getElementById(`page${tabId}`).classList.remove('hidden');
             const activeBtn = document.getElementById(`nav${tabId}`);
@@ -685,7 +703,7 @@
                 const button = document.getElementById(id);
                 if (!button) continue;
                 button.textContent = label + '：' + (publicSettings[key] ? '公開中' : '關閉');
-                button.className = 'px-4 py-3 rounded-xl font-bold text-white ' + (publicSettings[key] ? 'bg-emerald-700' : 'bg-slate-700');
+                button.className = 'px-4 py-3 rounded-xl font-bold text-white ' + (publicSettings[key] ? 'bg-red-700' : 'bg-neutral-700');
             }
         }
         function togglePublic(key) {
@@ -850,7 +868,7 @@
             const filtered = players.filter(p => p.name.toLowerCase().includes(query));
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-500">尚無選手資料或找不到符合條件的選手</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-neutral-500">尚無選手資料或找不到符合條件的選手</td></tr>`;
                 return;
             }
 
@@ -859,15 +877,15 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-bey-border/30 transition-colors";
                 tr.innerHTML = `
-                    <td class="p-3 font-orbitron font-bold text-slate-400">#${String(idx + 1).padStart(2, '0')}</td>
+                    <td class="p-3 font-orbitron font-bold text-neutral-400">#${String(idx + 1).padStart(2, '0')}</td>
                     <td class="p-3 font-bold text-white">${p.name}</td>
                     <td class="p-3 text-center">
-                        <button onclick="togglePaidStatus('${p.id}')" class="px-3 py-1 rounded-full text-[11px] font-bold transition-all ${p.paid ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'}">
+                        <button onclick="togglePaidStatus('${p.id}')" class="px-3 py-1 rounded-full text-[11px] font-bold transition-all ${p.paid ? 'bg-neutral-700/40 text-white border border-neutral-500' : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'}">
                             ${p.paid ? '<i class="fa-solid fa-check mr-1"></i>已繳費' : '<i class="fa-solid fa-xmark mr-1"></i>未繳費'}
                         </button>
                     </td>
                     <td class="p-3 text-right">
-                        <button onclick="deletePlayer('${p.id}')" class="text-slate-500 hover:text-rose-400 p-1"><i class="fa-solid fa-trash-can"></i></button>
+                        <button onclick="deletePlayer('${p.id}')" class="text-neutral-500 hover:text-rose-400 p-1"><i class="fa-solid fa-trash-can"></i></button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -1028,9 +1046,7 @@
                 });
             });
 
-            saveAllToStorage();
             renderAssignedSeeds();
-            showToast(`成功完成 ${tournamentSize} 人隨機抽號（輪空已隨機分佈）！`);
             generateBracketFromDraw();
         }
 
@@ -1038,14 +1054,14 @@
             const grid = document.getElementById('assignedSeedGrid');
             if (!grid) return;
             if (assignedSeeds.length === 0) {
-                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-500 text-xs">尚未進行抽籤，請點擊上方按鈕開始。</div>`;
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-neutral-500 text-xs">尚未進行抽籤，請點擊上方按鈕開始。</div>`;
                 return;
             }
 
             grid.innerHTML = '';
             assignedSeeds.forEach(item => {
                 const card = document.createElement('div');
-                card.className = `p-3 rounded-xl border flex flex-col items-center justify-center text-center space-y-1 ${item.isBye ? 'bg-bey-dark/40 border-slate-700/50 text-slate-500' : 'bg-bey-dark border-bey-border text-white'}`;
+                card.className = `p-3 rounded-xl border flex flex-col items-center justify-center text-center space-y-1 ${item.isBye ? 'bg-bey-dark/40 border-neutral-700/50 text-neutral-500' : 'bg-bey-dark border-bey-border text-white'}`;
                 
                 let paidMark = '';
                 if (!item.isBye) {
@@ -1058,7 +1074,7 @@
 
                 card.innerHTML = `
                     <div class="font-orbitron font-bold text-xs text-bey-accent">#${String(item.seedNum).padStart(2, '0')}</div>
-                    <div class="text-xs font-bold truncate w-full px-1 ${item.isBye ? 'italic text-slate-500' : 'text-bey-gold'}">${item.player.name}</div>
+                    <div class="text-xs font-bold truncate w-full px-1 ${item.isBye ? 'italic text-neutral-500' : 'text-bey-gold'}">${item.player.name}</div>
                     ${paidMark}
                 `;
                 grid.appendChild(card);
@@ -1100,10 +1116,20 @@
             const keyA = i%2 ? 'p2':'p1', keyB = j%2 ? 'p2':'p1';
             const playerA = slotA[keyA], playerB = slotB[keyB];
             if (!playerA || !playerB || playerA.id === playerB.id) return;
-            if (!confirm(`確定交換 ${playerA.name} 與 ${playerB.name}？\n將保留所有對戰配對、比分及勝負紀錄。`)) return;
+            const swapsBye = isByePlayer(playerA) || isByePlayer(playerB);
+            const otherA = slotA[keyA === 'p1' ? 'p2' : 'p1'];
+            const otherB = slotB[keyB === 'p1' ? 'p2' : 'p1'];
+            if (slotA !== slotB && (isByePlayer(otherA) && isByePlayer(playerB) ||
+                isByePlayer(otherB) && isByePlayer(playerA))) {
+                showToast('對調會使其中一場沒有選手，請選擇其他籤位');
+                return;
+            }
+            const detail = swapsBye ? '涉及輪空及參賽者變動的場次會重置比分。' : '比分與勝負會保留在原籤位。';
+            if (!confirm(`確定交換 ${playerA.name} 與 ${playerB.name}？\n${detail}`)) return;
             // 全部輪次同步交換選手身分；比分、勝負所屬位置及對戰順序均不變。
             const remap = p => p?.id === playerA.id ? playerB : p?.id === playerB.id ? playerA : p;
-            for (const round of bracketData.rounds || []) for (const m of round) {
+            const affectedRounds = swapsBye ? [first] : bracketData.rounds;
+            for (const round of affectedRounds) for (const m of round) {
                 m.p1 = remap(m.p1); m.p2 = remap(m.p2);
                 if (m.winner) m.winner = remap(m.winner);
             }
@@ -1111,9 +1137,14 @@
                 seed.player = remap(seed.player);
                 seed.isBye = !!seed.player?.id?.startsWith('BYE_');
             }
+            if (swapsBye) {
+                resetCResult(slotA);
+                resetCResult(slotB);
+            }
+            propagateBracketWinners();
             treeSwapSelected=[];
             saveAllToStorage(); renderAssignedSeeds(); refreshTreeSwapUI(); renderBracketTree();
-            showToast('已交換選手位置，比分與對戰樹均保留');
+            showToast('已交換籤位並更新晉級路線');
         }
         function cActualSide(side) { return cSidesSwapped ? 3-side : side; }
         function dActualSide(side) { return dSidesSwapped ? 3-side : side; }
@@ -1147,18 +1178,18 @@
         function displayDWinner(side) { confirmDModalWinner(dActualSide(side)); }
 
         function confirmBracketReset() {
-            if (!bracketData.rounds?.length) { showToast('目前沒有可重置的對戰樹'); return; }
-            if (!confirm('確定只重置 C 頁面的比分、失誤與勝負紀錄嗎？\n所有輪次的選手排序與配對都會保留。')) return;
-            for (const round of bracketData.rounds) for (const m of round) {
-                m.score1 = 0; m.score2 = 0;
-                m.fault1 = 0; m.fault2 = 0;
-                m.winner = m.p1?.id?.startsWith('BYE_') ? m.p2 : m.p2?.id?.startsWith('BYE_') ? m.p1 : null;
-            }
-            saveAllToStorage(); renderBracketTree();
-            showToast('已重置比分與勝負紀錄，原本配對排序不變');
+            const first = bracketData.rounds?.[0];
+            if (!first?.length) { showToast('目前沒有可重置的對戰樹'); return; }
+            const detail = bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
+            if (!confirm(`確定重置 C 頁所有輪次的比分與勝負？${detail}`)) return;
+            for (const m of first) resetCResult(m);
+            bracketData = { fixedVersion: 1, target: bracketData.target, rounds: [first] };
+            extendCBracket();
+            saveAllToStorage();
+            renderBracketTree();
+            showToast('已重置 C 頁比分與勝負');
         }
 
-        // 每輪獨立抽籤：只有本輪全部確認勝者後，才隨機產生下一輪。
         function shuffleCEntrants(items) {
             const result = [...items];
             for (let i = result.length - 1; i > 0; i--) {
@@ -1167,137 +1198,159 @@
             }
             return result;
         }
-        function makeCRound(entrants, roundIndex) {
-            let pool = shuffleCEntrants(entrants);
-            if (pool.length % 2) {
-                // 已輪空選手由既有賽程推算，避免重新整理後遺失紀錄。
-                const previousByes = new Set();
-                for (const round of (bracketData.rounds || []).slice(0, roundIndex)) {
-                    for (const m of round) {
-                        if (isByePlayer(m.p1) !== isByePlayer(m.p2)) {
-                            const player = isByePlayer(m.p1) ? m.p2 : m.p1;
-                            previousByes.add(String(player.id));
-                        }
-                    }
-                }
-                // pool 已隨機排序，從尚未輪空的人中隨機選擇一位。
-                const eligibleIndex = pool.findIndex(x => !x.isBye && !previousByes.has(String(x.player.id)));
-                if (eligibleIndex < 0) {
-                    showToast('剩餘選手都已輪空過，無法安排不重複輪空');
-                    return null;
-                }
-                const [byePlayer] = pool.splice(eligibleIndex, 1);
-                pool.push(byePlayer, {player:{id:`BYE_R${roundIndex}`,name:'輪空 (BYE)'},seed:'-',isBye:true});
-            }
-            // 避免輪空互打；正常情況每輪最多新增一個輪空。
-            const matches = [];
-            for (let i = 0; i < pool.length; i += 2) {
-                const a=pool[i], b=pool[i+1];
-                const winner = a.isBye && !b.isBye ? b.player : b.isBye && !a.isBye ? a.player : null;
-                matches.push({p1:a.player,p2:b.player,seed1:a.seed,seed2:b.seed,score1:0,score2:0,winner});
-            }
-            return matches;
+        function makeCBye(id) {
+            return { id: `BYE_${id}`, name: '輪空 (BYE)', paid: true };
         }
+
+        function isByePlayer(player) {
+            return String(player?.id ?? '').startsWith('BYE_');
+        }
+
+        function isCEntrant(player) {
+            return player?.id != null && player.id !== 'TBD' &&
+                player.name !== 'TBD' && !isByePlayer(player);
+        }
+
+        function sameCPlayer(a, b) {
+            return String(a?.id ?? '') === String(b?.id ?? '');
+        }
+
+        function cTarget() {
+            const size = Number(tournamentSize);
+            return size === 24 ? 3 : Math.min(4, Math.max(2, size));
+        }
+
+        function resetCResult(match) {
+            match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
+            match.winner = null;
+        }
+
+        function makeCMatch(p1, p2, seed1 = '-', seed2 = '-') {
+            const match = { p1, p2, seed1, seed2 };
+            resetCResult(match);
+            return match;
+        }
+
         function generateBracketFromDraw() {
             if (!assignedSeeds.length) {
                 if (!players.length) { showToast('請先新增選手'); return; }
-                executeShuffleAndAssign(); return;
+                executeShuffleAndAssign();
+                return;
             }
-            const entrants = assignedSeeds.map(x=>({player:x.player,seed:x.seedNum,isBye:x.isBye}));
-            bracketData = {rounds:[makeCRound(entrants,0)]};
-            propagateBracketWinners();
-            saveAllToStorage(); renderBracketTree();
-            showToast('第一輪已完成隨機配對；每輪結束後會重新隨機配對下一輪');
+            const entrants = assignedSeeds.filter(seed => isCEntrant(seed.player));
+            const byes = assignedSeeds.filter(seed => isByePlayer(seed.player));
+            const target = Math.min(cTarget(), entrants.length);
+            const matchCount = Math.max(Math.ceil(entrants.length / 2), target,
+                Math.min(entrants.length, Math.floor(assignedSeeds.length / 2)));
+            const contested = entrants.length - matchCount;
+            const first = [];
+            for (let i = 0; i < entrants.length;) {
+                const a = entrants[i++];
+                const b = first.length < contested ? entrants[i++] : byes.shift();
+                first.push(makeCMatch(a.player, b?.player || makeCBye(`FIRST_${i}`), a.seedNum, b?.seedNum));
+            }
+            bracketData = { fixedVersion: 1, target, rounds: first.length ? [first] : [] };
+            extendCBracket();
+            selectCFinalFormat();
+            saveAllToStorage();
+            renderBracketTree();
+            showToast('抽籤完成，已排出全部淘汰賽輪次');
         }
+
+        function cSourceLabel(previousRoundIndex, matchIndex) {
+            return `第 ${previousRoundIndex + 1} 輪第 ${matchIndex + 1} 場勝者`;
+        }
+
+        function cPlaceholder(roundIndex, matchIndex) {
+            return { id: 'TBD', name: cSourceLabel(roundIndex, matchIndex) };
+        }
+
+        function isEmptyCMatch(match) {
+            return isByePlayer(match.p1) && isByePlayer(match.p2);
+        }
+
+        function extendCBracket() {
+            const { rounds, target } = bracketData;
+            if (!rounds.length) return;
+            let sources = rounds.at(-1).flatMap((m, i) => isEmptyCMatch(m) ? [] : [i]);
+            while (sources.length > target && sources.length > 1) {
+                const previousRound = rounds.length - 1;
+                const pairCount = Math.min(Math.floor(sources.length / 2), sources.length - target);
+                const next = [];
+                for (let i = 0; i < sources.length;) {
+                    const source1 = sources[i++];
+                    const source2 = next.length < pairCount ? sources[i++] : undefined;
+                    const p2 = source2 === undefined
+                        ? makeCBye(`R${rounds.length}_M${next.length}`)
+                        : cPlaceholder(previousRound, source2);
+                    const match = makeCMatch(cPlaceholder(previousRound, source1), p2);
+                    match.source1 = source1;
+                    if (source2 !== undefined) match.source2 = source2;
+                    next.push(match);
+                }
+                rounds.push(next);
+                sources = next.map((_, i) => i);
+            }
+            propagateBracketWinners();
+        }
+
         function propagateBracketWinners() {
             const rounds = bracketData.rounds || [];
-            const target = tournamentSize === 24 ? 3 : Math.min(4,Math.max(2,tournamentSize));
-            for (let r=0; r<rounds.length; r++) {
-                const current = rounds[r];
-                const completed = current.every(m=>m.winner && m.winner.id && !String(m.winner.id).startsWith('BYE_'));
-                if (!completed) {
-                    // 修改前輪結果時，後續尚未完成的配對不可沿用。
-                    if (rounds.length > r+1) rounds.splice(r+1);
-                    break;
+            rounds.forEach((round, rIdx) => round.forEach(match => {
+                let changed = false;
+                for (const side of [1, 2]) {
+                    const source = match[`source${side}`];
+                    if (!Number.isInteger(source) || rIdx === 0) continue;
+                    const feeder = rounds[rIdx - 1][source];
+                    const player = isCEntrant(feeder?.winner)
+                        ? feeder.winner : cPlaceholder(rIdx - 1, source);
+                    const key = `p${side}`;
+                    changed ||= !sameCPlayer(match[key], player);
+                    match[key] = player;
                 }
-                const winners = current.map(m=>m.winner);
-                if (r === 0 && bracketData.revival?.enabled) {
-                    const signature = revivalSignature();
-                    if (bracketData.revival.signature && bracketData.revival.signature !== signature) {
-                        bracketData.revival.decision = null; bracketData.revival.signature = null;
-                        rounds.splice(1);
+                if (changed) resetCResult(match);
+                const { p1, p2 } = match;
+                if (isByePlayer(p1) && isCEntrant(p2)) match.winner = p2;
+                else if (isByePlayer(p2) && isCEntrant(p1)) match.winner = p1;
+                else if (!isCEntrant(p1) || !isCEntrant(p2) || !isCEntrant(match.winner)) match.winner = null;
+                else match.winner = sameCPlayer(match.winner, p1) ? p1
+                    : sameCPlayer(match.winner, p2) ? p2 : null;
+            }));
+        }
+
+        function migrateCBracket() {
+            const rounds = bracketData?.rounds;
+            if (!rounds?.length || !rounds[0]?.length) return;
+            if (bracketData.fixedVersion === 1) {
+                propagateBracketWinners();
+                return;
+            }
+            // 已開打的舊輪次沿用原配對，後續輪次使用固定路線。
+            let lastPlayed = 0;
+            rounds.forEach((round, rIdx) => {
+                if (round.some(m => m.score1 || m.score2 || m.fault1 || m.fault2 ||
+                    (m.winner && isCEntrant(m.p1) && isCEntrant(m.p2)))) lastPlayed = rIdx;
+            });
+            rounds.splice(lastPlayed + 1);
+            for (let r = 1; r < rounds.length; r++) {
+                for (const match of rounds[r]) {
+                    for (const side of [1, 2]) {
+                        const player = match[`p${side}`];
+                        if (!isCEntrant(player)) continue;
+                        const source = rounds[r - 1].findIndex(m => sameCPlayer(m.winner, player));
+                        if (source >= 0) match[`source${side}`] = source;
                     }
-                    if (!bracketData.revival.decision) { rounds.splice(1); break; }
-                    if (bracketData.revival.decision !== 'none') {
-                        const loser = getFirstRoundLosers().find(p=>String(p.id) === String(bracketData.revival.decision));
-                        if (!loser) { bracketData.revival.decision = null; rounds.splice(1); break; }
-                        winners.push(loser);
-                    }
-                }
-                if (winners.length <= target) {
-                    if (rounds.length > r+1) rounds.splice(r+1);
-                    break;
-                }
-                const existing = rounds[r+1];
-                const existingIds = existing ? existing.flatMap(m=>[m.p1?.id,m.p2?.id]).filter(id=>id && !String(id).startsWith('BYE_')).sort() : [];
-                const winnerIds = winners.map(p=>p.id).sort();
-                if (!existing || JSON.stringify(existingIds)!==JSON.stringify(winnerIds)) {
-                    rounds.splice(r+1);
-                    if (r === 0 && bracketData.revival?.decision && bracketData.revival.decision !== 'none') {
-                        const byeMatch = current.find(m=>isByePlayer(m.p1) !== isByePlayer(m.p2));
-                        const revived = winners.find(p=>String(p.id) === String(bracketData.revival.decision));
-                        const byePlayer = byeMatch && (isByePlayer(byeMatch.p1) ? byeMatch.p2 : byeMatch.p1);
-                        if (byePlayer && revived) {
-                            const remaining = winners.filter(p=>p.id !== revived.id && p.id !== byePlayer.id);
-                            const forced = {p1:byePlayer,p2:revived,seed1:'-',seed2:'-',score1:0,score2:0,winner:null};
-                            const rest = makeCRound(remaining.map(p=>({player:p,seed:'-',isBye:false})),r+1);
-                            if (!rest) break;
-                            rounds.push([forced,...rest]);
-                        } else { const next = makeCRound(winners.map(p=>({player:p,seed:'-',isBye:false})),r+1); if (!next) break; rounds.push(next); }
-                    } else { const next = makeCRound(winners.map(p=>({player:p,seed:'-',isBye:false})),r+1); if (!next) break; rounds.push(next); }
                 }
             }
-            saveAllToStorage(false);
+            delete bracketData.revival;
+            bracketData.fixedVersion = 1;
+            bracketData.target = cTarget();
+            bracketData.hasLegacyPairings = lastPlayed > 0;
+            extendCBracket();
         }
-        function isByePlayer(p) { return !p || String(p.id).startsWith('BYE_'); }
-        function getFirstRoundLosers() {
-            return (bracketData.rounds?.[0] || []).filter(m=>m.winner && !isByePlayer(m.p1) && !isByePlayer(m.p2)).map(m=>m.winner.id === m.p1.id ? m.p2 : m.p1);
-        }
-        function revivalSignature() {
-            return JSON.stringify((bracketData.rounds?.[0] || []).map(m=>[m.p1?.id,m.p2?.id,m.winner?.id]));
-        }
-        function enableRevival() {
-            const first = bracketData.rounds?.[0];
-            if (!first?.length) { showToast('請先在 B 頁面抽籤'); return; }
-            const byes = first.filter(m=>isByePlayer(m.p1) !== isByePlayer(m.p2));
-            if (byes.length !== 1) { showToast('復活模式需要第一輪恰好有一位輪空選手'); return; }
-            if ((bracketData.rounds || []).slice(1).some(round=>round.some(m=>m.score1 || m.score2 || (m.winner && !isByePlayer(m.p1) && !isByePlayer(m.p2))))) { showToast('第二輪已有比賽紀錄，無法啟用復活模式'); return; }
-            if (!confirm('啟用後，第一輪結束時將等待復活決定；已產生但未開始的後續配對會重新抽籤。確定啟用？')) return;
-            bracketData.rounds.splice(1); bracketData.revival = {enabled:true,decision:null,signature:null};
-            saveAllToStorage(); renderBracketTree();
-        }
-        function renderRevivalUI() {
-            const status=document.getElementById('revivalStatus'), controls=document.getElementById('revivalControls'), enable=document.getElementById('revivalEnable'), select=document.getElementById('revivalPlayer');
-            if (!status) return;
-            const state=bracketData.revival, first=bracketData.rounds?.[0] || [];
-            enable.classList.toggle('hidden',!!state?.enabled); controls.classList.add('hidden');
-            if (!state?.enabled) { status.textContent='啟用後，第一輪結束會等待選擇復活選手或無人復活，再安排第二輪。請在第二輪開始前啟用。'; return; }
-            if (state.decision) { const player=getFirstRoundLosers().find(p=>String(p.id)===String(state.decision)); status.textContent=state.decision === 'none' ? '已選擇無人復活，第二輪正常隨機配對。' : `已復活：${player?.name || '選手'}，第二輪對上第一輪輪空選手。`; return; }
-            if (!first.length || !first.every(m=>m.winner && !isByePlayer(m.winner))) { status.textContent='復活模式已啟用，請先完成第一輪所有對戰。'; return; }
-            status.textContent='第一輪已結束，請選擇復活選手，或選擇無人復活。';
-            select.replaceChildren(); const placeholder=document.createElement('option'); placeholder.value=''; placeholder.textContent='請選擇第一輪落敗選手'; select.appendChild(placeholder);
-            getFirstRoundLosers().forEach(p=>{const opt=document.createElement('option'); opt.value=String(p.id); opt.textContent=p.name; select.appendChild(opt);}); controls.classList.remove('hidden');
-        }
-        function decideRevival(revive) {
-            const id=document.getElementById('revivalPlayer').value;
-            if (revive && !getFirstRoundLosers().some(p=>String(p.id)===id)) { showToast('請先選擇第一輪落敗選手'); return; }
-            const name=getFirstRoundLosers().find(p=>String(p.id)===id)?.name;
-            if (!confirm(revive ? `確定讓 ${name} 復活並安排第二輪？` : '確定無人復活並安排第二輪？')) return;
-            bracketData.revival.decision=revive ? id : 'none'; bracketData.revival.signature=revivalSignature();
-            propagateBracketWinners(); saveAllToStorage(); renderBracketTree(); showToast('已產生下一輪對戰');
-        }
+
         function getPlayerPaymentTag(playerObj) {
-            if (!playerObj || !playerObj.id || playerObj.name === 'TBD' || playerObj.name.includes('BYE')) return '';
+            if (!isCEntrant(playerObj)) return '';
             const found = players.find(p => p.id === playerObj.id);
             const isPaid = found ? found.paid : playerObj.paid;
             if (isPaid === false) {
@@ -1307,11 +1360,10 @@
         }
 
         function renderBracketTree() {
-            renderRevivalUI();
             const container = document.getElementById('bracketTreeContainer');
             if (!container) return;
             if (!bracketData.rounds || bracketData.rounds.length === 0) {
-                container.innerHTML = `<div class="text-slate-500 text-xs py-12 text-center w-full">請先至 B 頁面完成抽籤並初始化對戰樹。</div>`;
+                container.innerHTML = `<div class="text-neutral-500 text-xs py-12 text-center w-full">請先至 B 頁面完成抽籤並初始化對戰樹。</div>`;
                 return;
             }
 
@@ -1336,21 +1388,28 @@
                     matchCard.className = "bg-bey-dark border border-bey-border hover:border-bey-accent rounded-2xl p-3 shadow-lg space-y-2 cursor-pointer transition-all";
                     if (!treeSwapMode) matchCard.setAttribute('onclick', `openMatchModal(${rIdx}, ${mIdx})`);
 
-                    const p1IsWinner = m.winner && m.winner.id === m.p1.id;
-                    const p2IsWinner = m.winner && m.winner.id === m.p2.id;
+                    const p1IsWinner = m.winner && m.winner.id === m.p1?.id;
+                    const p2IsWinner = m.winner && m.winner.id === m.p2?.id;
                     const p1Crown = p1IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1 animate-pulse"></i>' : '';
                     const p2Crown = p2IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1 animate-pulse"></i>' : '';
 
                     const p1Tag = getPlayerPaymentTag(m.p1);
                     const p2Tag = getPlayerPaymentTag(m.p2);
 
+                    const nameFor = side => {
+                        const player = m[`p${side}`];
+                        const source = m[`source${side}`];
+                        const label = Number.isInteger(source) ? cSourceLabel(rIdx - 1, source) : '';
+                        const name = escapeHtmlFinal(player?.name || '待定');
+                        return `<span class="truncate ${player?.id === 'TBD' ? 'c-source' : ''}" title="${escapeHtmlFinal(label || player?.name || '')}">${name}</span>`;
+                    };
                     matchCard.innerHTML = `
-                        <div class="flex items-center justify-between text-xs py-1 px-2 rounded-lg border ${p1IsWinner ? 'bg-amber-500/20 border-bey-gold/60' : 'border-transparent'}">
-                            <span class="font-bold truncate max-w-[140px] flex items-center ${p1IsWinner ? 'text-bey-gold font-extrabold glow-gold' : 'text-white'}"><span class="truncate">${m.p1.name}</span>${p1Tag} ${p1Crown}</span>
+                        <div class="flex items-center justify-between text-xs py-1 px-2 rounded-lg border ${p1IsWinner ? 'bg-red-500/20 border-bey-gold/60' : 'border-transparent'}">
+                            <span class="font-bold truncate max-w-[140px] flex items-center ${p1IsWinner ? 'text-bey-gold font-extrabold glow-white' : 'text-white'}">${nameFor(1)}${p1Tag} ${p1Crown}</span>
                             <span class="font-orbitron font-black text-bey-accent">${m.score1}</span>
                         </div>
-                        <div class="flex items-center justify-between text-xs py-1 px-2 rounded-lg border ${p2IsWinner ? 'bg-amber-500/20 border-bey-gold/60' : 'border-transparent'}">
-                            <span class="font-bold truncate max-w-[140px] flex items-center ${p2IsWinner ? 'text-bey-gold font-extrabold glow-gold' : 'text-white'}"><span class="truncate">${m.p2.name}</span>${p2Tag} ${p2Crown}</span>
+                        <div class="flex items-center justify-between text-xs py-1 px-2 rounded-lg border ${p2IsWinner ? 'bg-red-500/20 border-bey-gold/60' : 'border-transparent'}">
+                            <span class="font-bold truncate max-w-[140px] flex items-center ${p2IsWinner ? 'text-bey-gold font-extrabold glow-white' : 'text-white'}">${nameFor(2)}${p2Tag} ${p2Crown}</span>
                             <span class="font-orbitron font-black text-bey-accent">${m.score2}</span>
                         </div>
                     `;
@@ -1360,11 +1419,15 @@
                             const row=matchCard.children[side];
                             const idx=mIdx*2+side;
                             if(!m[side === 0 ? "p1" : "p2"]) return;
-                            row.classList.add('cursor-pointer','hover:bg-sky-500/20');
-                            if(treeSwapSelected.includes(idx)) row.classList.add('ring-2','ring-amber-400','bg-amber-500/20');
+                            row.classList.add('cursor-pointer','hover:bg-red-500/20');
+                            if(treeSwapSelected.includes(idx)) row.classList.add('ring-2','ring-red-400','bg-red-500/20');
                             row.onclick=(event)=>{event.stopPropagation();chooseTreeSwapSeed(idx);};
                         });
                     } else if(treeSwapMode) matchCard.classList.add('opacity-60');
+                    const matchLabel = document.createElement('div');
+                    matchLabel.className = 'c-match-label px-2';
+                    matchLabel.textContent = `第 ${mIdx + 1} 場`;
+                    matchCard.prepend(matchLabel);
                     matchesDiv.appendChild(matchCard);
                 });
 
@@ -1375,13 +1438,14 @@
 
         function openMatchModal(rIdx, mIdx) {
             cSidesSwapped = false;
-            activeModalRef = { rIdx, mIdx };
-            const m = bracketData.rounds[rIdx][mIdx];
-            if (!m.p1 || !m.p2 || m.p1.name === 'TBD' || m.p2.name === 'TBD') {
-                showToast('此對戰雙方尚未完全產生，無法計分');
+            const m = bracketData.rounds?.[rIdx]?.[mIdx];
+            if (!m) return;
+            if (!isCEntrant(m.p1) || !isCEntrant(m.p2)) {
+                showToast(isByePlayer(m.p1) || isByePlayer(m.p2) ? '輪空場次自動晉級' : '雙方選手就位後即可計分');
                 return;
             }
 
+            activeModalRef = { rIdx, mIdx };
             document.getElementById('modalMatchTitle').innerText = `淘汰賽比分設定 (Round ${rIdx + 1} - Match ${mIdx + 1})`;
             document.getElementById('modalP1Seed').innerText = `#${m.seed1 || '00'}`;
             document.getElementById('modalP1Name').innerText = m.p1.name;
@@ -1400,6 +1464,7 @@
 
         function closeMatchModal() {
             document.getElementById('matchModal').classList.add('hidden');
+            activeModalRef = { rIdx: null, mIdx: null };
             propagateBracketWinners();
             saveAllToStorage();
             renderBracketTree();
@@ -1425,11 +1490,7 @@
                 document.getElementById('modalP2Score').innerText = m.score2;
             }
 
-            if (m.score1 > m.score2) {
-                m.winner = m.p1;
-            } else if (m.score2 > m.score1) {
-                m.winner = m.p2;
-            }
+            if ((playerNum === 1 ? m.score1 : m.score2) !== previousScore) m.winner = null;
         }
 
         function addModalFault(playerNum) {
@@ -1467,11 +1528,13 @@
             } else {
                 m.winner = m.p2;
             }
-            propagateBracketWinners();
-            saveAllToStorage();
-            renderBracketTree();
             closeMatchModal();
             showToast('已確認勝者並晉級！');
+        }
+
+        function selectCFinalFormat() {
+            const count = bracketData.target ?? cTarget();
+            if (count >= 2 && count <= 4) document.getElementById('roundRobinTypeSelect').value = String(count);
         }
 
         function generateRoundRobinFromC() {
@@ -1481,12 +1544,15 @@
             if (bracketData.rounds && bracketData.rounds.length > 0) {
                 const finalRound = bracketData.rounds[bracketData.rounds.length - 1];
                 finalRound.forEach(m => {
-                    if (m.winner && m.winner.name !== 'TBD') {
+                    if (isCEntrant(m.winner)) {
                         if (!qualified.some(q => q.id === m.winner.id)) qualified.push(m.winner);
                     }
                 });
             }
 
+            if (bracketData.rounds?.at(-1)?.some(m => !isEmptyCMatch(m) && !isCEntrant(m.winner))) {
+                showToast('請先確認 C 頁最後一輪的所有勝者'); return;
+            }
             if (qualified.length < rrType) { showToast(`C 頁面尚未產生足夠晉級選手（目前 ${qualified.length}/${rrType}）`); return; }
 
             qualified = qualified.slice(0, rrType);
@@ -1554,11 +1620,11 @@
 
             if (!top3Data.players || top3Data.players.length === 0) {
                 container.innerHTML = `
-                    <div class="col-span-full py-12 text-center text-slate-500 bg-bey-dark/60 rounded-xl border border-bey-border">
+                    <div class="col-span-full py-12 text-center text-neutral-500 bg-bey-dark/60 rounded-xl border border-bey-border">
                         <i class="fa-solid fa-trophy text-3xl mb-2 block"></i>
                         尚未建立決賽，請點擊上方讀取 C 頁面晉級者
                     </div>`;
-                leaderboard.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">循環賽名單尚未產生</p>`;
+                leaderboard.innerHTML = `<p class="text-xs text-neutral-500 text-center py-4">循環賽名單尚未產生</p>`;
                 return;
             }
 
@@ -1587,24 +1653,24 @@
                                 <span class="truncate">${m.p1.name}</span>${p1Tag}
                             </div>
                             <div class="orbitron font-black text-xl text-bey-accent">${m.s1}</div>
-                            <div class="text-[10px] text-slate-400">總得分: <span class="text-bey-gold font-bold">${m.s1}</span></div>
+                            <div class="text-[10px] text-neutral-400">總得分: <span class="text-bey-gold font-bold">${m.s1}</span></div>
                             <div class="grid grid-cols-2 gap-1 pt-1">
                                 <button onclick="addDMatchInlineScore(${idx}, 1, -1)" class="py-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-[10px] font-bold rounded">-1分</button>
-                                <button onclick="quickSetDWinner(${idx}, 1)" class="py-1 bg-bey-border/40 hover:bg-bey-gold hover:text-bey-dark text-[10px] font-bold rounded text-slate-300">判定勝</button>
+                                <button onclick="quickSetDWinner(${idx}, 1)" class="py-1 bg-bey-border/40 hover:bg-bey-gold hover:text-bey-dark text-[10px] font-bold rounded text-neutral-300">判定勝</button>
                             </div>
                         </div>
 
-                        <div class="col-span-1 text-xs font-orbitron font-black text-slate-500">VS</div>
+                        <div class="col-span-1 text-xs font-orbitron font-black text-neutral-500">VS</div>
 
                         <div class="col-span-2 space-y-1">
                             <div class="font-bold text-xs flex items-center justify-center ${m.winnerId === m.p2.id ? 'text-bey-gold' : 'text-white'} truncate">
                                 <span class="truncate">${m.p2.name}</span>${p2Tag}
                             </div>
                             <div class="orbitron font-black text-xl text-bey-accent">${m.s2}</div>
-                            <div class="text-[10px] text-slate-400">總得分: <span class="text-bey-gold font-bold">${m.s2}</span></div>
+                            <div class="text-[10px] text-neutral-400">總得分: <span class="text-bey-gold font-bold">${m.s2}</span></div>
                             <div class="grid grid-cols-2 gap-1 pt-1">
                                 <button onclick="addDMatchInlineScore(${idx}, 2, -1)" class="py-1 bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-[10px] font-bold rounded">-1分</button>
-                                <button onclick="quickSetDWinner(${idx}, 2)" class="py-1 bg-bey-border/40 hover:bg-bey-gold hover:text-bey-dark text-[10px] font-bold rounded text-slate-300">判定勝</button>
+                                <button onclick="quickSetDWinner(${idx}, 2)" class="py-1 bg-bey-border/40 hover:bg-bey-gold hover:text-bey-dark text-[10px] font-bold rounded text-neutral-300">判定勝</button>
                             </div>
                         </div>
                     </div>
@@ -1641,9 +1707,9 @@
             leaderboard.innerHTML = '';
             const medals = [
                 { icon: 'fa-trophy', color: 'text-bey-gold', title: '冠軍 (Champion)', bg: 'border-bey-gold/60 bg-bey-gold/10' },
-                { icon: 'fa-medal', color: 'text-slate-300', title: '亞軍 (2nd Place)', bg: 'border-slate-400/40 bg-slate-400/5' },
-                { icon: 'fa-award', color: 'text-amber-600', title: '季軍 (3rd Place)', bg: 'border-amber-600/40 bg-amber-600/5' },
-                { icon: 'fa-star', color: 'text-blue-400', title: '殿軍 (4th Place)', bg: 'border-blue-400/40 bg-blue-400/5' }
+                { icon: 'fa-medal', color: 'text-neutral-300', title: '亞軍 (2nd Place)', bg: 'border-neutral-400/40 bg-neutral-400/5' },
+                { icon: 'fa-award', color: 'text-red-600', title: '季軍 (3rd Place)', bg: 'border-red-600/40 bg-red-600/5' },
+                { icon: 'fa-star', color: 'text-red-400', title: '殿軍 (4th Place)', bg: 'border-red-400/40 bg-red-400/5' }
             ];
 
             stats.forEach((st, idx) => {
@@ -1655,7 +1721,7 @@
                     <div class="flex items-center space-x-3 min-w-0">
                         <i class="fa-solid ${med.icon} ${med.color} text-lg flex-shrink-0"></i>
                         <div class="min-w-0">
-                            <div class="text-[10px] text-slate-400">${med.title}</div>
+                            <div class="text-[10px] text-neutral-400">${med.title}</div>
                             <div class="font-black text-white text-sm truncate flex items-center">
                                 <span class="truncate">${st.name}</span>${stTag}
                             </div>
@@ -1663,7 +1729,7 @@
                     </div>
                     <div class="text-right flex-shrink-0">
                         <div class="text-xs font-bold text-bey-accent">積分: <span class="text-bey-gold font-orbitron">${st.matchPoints}</span> | ${st.wins}勝${st.losses}敗</div>
-                        <div class="text-[10px] text-slate-400">總得分: ${st.ptsFor} | 得失分差: ${st.ptsDiff > 0 ? '+' : ''}${st.ptsDiff}</div>
+                        <div class="text-[10px] text-neutral-400">總得分: ${st.ptsFor} | 得失分差: ${st.ptsDiff > 0 ? '+' : ''}${st.ptsDiff}</div>
                     </div>
                 `;
                 leaderboard.appendChild(item);
@@ -1706,9 +1772,9 @@
                     <button ${ready?'':'disabled'} onclick="openDMatchModal(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-bey-accent/20 text-bey-accent disabled:opacity-30">開啟計分板</button></div>
                     <div class="grid grid-cols-5 gap-2 items-center text-center">
                     <div class="col-span-2 min-w-0"><div class="text-sm font-bold break-words ${m.winnerId&&m.winnerId===m.p1?.id?'text-bey-gold':'text-white'}">${name(m.p1)}</div><div class="text-2xl font-black text-bey-accent">${m.s1||0}</div></div>
-                    <div class="text-slate-400 font-bold">VS</div>
+                    <div class="text-neutral-400 font-bold">VS</div>
                     <div class="col-span-2 min-w-0"><div class="text-sm font-bold break-words ${m.winnerId&&m.winnerId===m.p2?.id?'text-bey-gold':'text-white'}">${name(m.p2)}</div><div class="text-2xl font-black text-bey-accent">${m.s2||0}</div></div></div>
-                    <div class="text-center text-xs ${m.winnerId?'text-emerald-400':'text-slate-400'}">${m.winnerId ? '勝出：'+name([m.p1,m.p2].find(p=>p?.id===m.winnerId)) : (ready?'尚未判定勝者':'等待兩場準決賽完成')}</div>`;
+                    <div class="text-center text-xs ${m.winnerId?'text-red-400':'text-neutral-400'}">${m.winnerId ? '勝出：'+name([m.p1,m.p2].find(p=>p?.id===m.winnerId)) : (ready?'尚未判定勝者':'等待兩場準決賽完成')}</div>`;
                 container.appendChild(card);
             });
             const ms = top3Data.matches;
@@ -1717,8 +1783,8 @@
             const runner = champion ? [ms[2].p1,ms[2].p2].find(p=>p.id!==champion.id) : null;
             const third = ms[3].winnerId ? find(ms[3],ms[3].winnerId) : null;
             const fourth = third ? [ms[3].p1,ms[3].p2].find(p=>p.id!==third.id) : null;
-            const ranks = [['冠軍',champion,'fa-trophy','text-yellow-400'],['亞軍',runner,'fa-medal','text-slate-300'],['季軍',third,'fa-award','text-amber-500'],['殿軍',fourth,'fa-star','text-blue-400']];
-            leaderboard.innerHTML = ranks.map(([title,p,icon,color]) => `<div class="rounded-xl border border-bey-border bg-bey-dark/60 p-3 flex items-center gap-3"><i class="fa-solid ${icon} ${color} text-xl"></i><div><div class="text-xs text-slate-400">${title}</div><div class="font-bold text-white">${p?escapeHtmlFinal(p.name):'待決定'}</div></div></div>`).join('');
+            const ranks = [['冠軍',champion,'fa-trophy','text-red-400'],['亞軍',runner,'fa-medal','text-neutral-300'],['季軍',third,'fa-award','text-red-500'],['殿軍',fourth,'fa-star','text-red-400']];
+            leaderboard.innerHTML = ranks.map(([title,p,icon,color]) => `<div class="rounded-xl border border-bey-border bg-bey-dark/60 p-3 flex items-center gap-3"><i class="fa-solid ${icon} ${color} text-xl"></i><div><div class="text-xs text-neutral-400">${title}</div><div class="font-bold text-white">${p?escapeHtmlFinal(p.name):'待決定'}</div></div></div>`).join('');
         }
         function escapeHtmlFinal(value) {
             return String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
