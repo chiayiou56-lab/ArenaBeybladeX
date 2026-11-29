@@ -680,7 +680,7 @@
         let arenaCloud = null;
         let arenaCloudSession = 0;
         let cloudConfigText = localStorage.getItem('a7_arena_cloud_config') || JSON.stringify(defaultArenaFirebase, null, 2);
-        let arenaCloudEnabled = localStorage.getItem('a7_arena_cloud_enabled') === 'true';
+        let arenaCloudEnabled = localStorage.getItem('a7_arena_cloud_enabled') !== 'false';
 
         // Initialize on load
         window.onload = function() {
