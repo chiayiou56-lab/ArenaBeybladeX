@@ -49,12 +49,8 @@
             clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
         }
         nav button:focus-visible { outline: 2px solid white; outline-offset: -4px; }
-        .c-stations { display:grid; grid-template-columns:1fr; gap:12px; }
-        @media (min-width: 768px) {
-            .c-stations { grid-template-columns:repeat(var(--station-count, 2), minmax(0, 1fr)); }
-        }
         .c-match-label { color: #dedbdd; font-size: .6875rem; font-weight: 700; }
-        .c-station-label[data-station="1"], .c-station-label[data-station="2"] {
+        .c-station-label {
             display: inline-block;
             padding: 0 0.45em;
             border: 1px solid currentColor;
@@ -62,6 +58,9 @@
         }
         .c-station-label[data-station="1"] { color: #f4de8e; background: #423a24; }
         .c-station-label[data-station="2"] { color: #f3b75c; background: #462e1b; }
+        .c-station-label[data-station="3"] { color: #a9dcce; background: #273d39; }
+        button.c-station-label:hover { box-shadow: 0 0 0 1px currentColor; }
+        .c-station-group-start { margin-top: 0.375rem; }
         .c-source { color: #d0cbcf; }
 
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -301,9 +300,9 @@
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-bey-border pb-4 gap-3">
                     <div>
                         <h2 class="font-orbitron font-bold text-base text-bey-accent flex items-center space-x-2">
-                            <i class="fa-solid fa-sitemap"></i><span>淘汰賽與各台賽程</span>
+                            <i class="fa-solid fa-sitemap"></i><span>淘汰賽晉級樹</span>
                         </h2>
-                        <p class="text-xs text-neutral-400 mt-1">相鄰場次勝者固定晉級。後續場次雙方就位、有空台即可提早開打。</p>
+                        <p class="text-xs text-neutral-400 mt-1">點卡片開啟計分板。待開打的場次可點台號換台，雙方就位且有空台即可提早開打。</p>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button onclick="confirmBracketReset()" class="px-4 py-2 bg-gradient-to-r from-bey-accent to-red-600 hover:from-red-500 hover:to-red-700 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
@@ -318,9 +317,6 @@
                     <div id="treeSwapActions" class="hidden flex flex-wrap gap-2 items-center"><span id="treeSwapSelection" class="text-xs text-bey-gold flex-1">尚未選取選手</span><button onclick="confirmTreeSwap()" class="bg-red-400 text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">確認對調</button><button onclick="clearTreeSwapSelection()" class="bg-neutral-700 text-white rounded-lg px-4 py-2 text-xs font-bold">清除選取</button></div>
                 </div>
 
-                <section aria-label="各台賽程" id="cStationBoard"></section>
-
-                <h3 class="text-sm font-bold text-bey-gold">完整晉級樹</h3>
                 <!-- Horizontal Scrollable Bracket Area -->
                 <div class="overflow-x-auto pb-4 pt-2">
                     <div id="bracketTreeContainer" class="flex items-start gap-4 min-w-max px-2">
@@ -1465,50 +1461,52 @@
             updateCStations();
             saveAllToStorage();
             renderBracketTree();
-            document.getElementById(`cMove-${r}-${m}`)?.focus();
+            document.getElementById(`cStation-${r}-${m}`)?.focus();
         }
 
-        function renderCStations() {
-            const board = document.getElementById('cStationBoard');
+        function renderCMatchStation(match, r, m, label) {
             const count = bracketData.stationCount;
-            if (!count) {
-                board.innerHTML = bracketData.rounds?.length
-                    ? '<p class="text-xs text-neutral-400">這份賽程沿用舊版，可直接從晉級樹計分。B 頁下次抽籤時會自動分台。</p>' : '';
-                return;
+            if (!count || isByePlayer(match.p1) || isByePlayer(match.p2)) return;
+            const canMove = cPlayable(match) && !match.winner && !match.playing && !treeSwapMode;
+            const badge = document.createElement(canMove ? 'button' : 'span');
+            badge.className = 'c-station-label';
+            badge.textContent = match.station ? `第 ${match.station} 台` : '待分台';
+            if (match.station) badge.dataset.station = match.station;
+            label.append(' · ', badge);
+            if (!canMove) return;
+
+            const picker = document.createElement('select');
+            picker.id = `cMove-${r}-${m}`;
+            picker.className = 'ml-1 rounded border border-bey-border bg-bey-card px-1 py-0.5 text-xs';
+            picker.setAttribute('aria-label', `第 ${r+1} 輪第 ${m+1} 場換台`);
+            picker.hidden = true;
+            if (!match.station) picker.add(new Option('選擇台號', '', true, true));
+            for (let station = 1; station <= count; station++) {
+                picker.add(new Option(`第 ${station} 台`, station, false, station === match.station));
             }
-            const games = cStationGames();
-            const names = ['第一台', '第二台', '第三台'];
-            const rank = match => match.playing ? 0 : match.winner ? 2 : 1;
-            const card = ({match, r, m}, busy) => {
-                const label = `第 ${r+1} 輪第 ${m+1} 場`;
-                const ready = !match.playing && !match.winner;
-                const status = ['比賽中', '待開打', '已結束'][rank(match)];
-                const options = names.slice(0,count).map((name,i) =>
-                    `<option value="${i+1}" ${match.station===i+1?'selected':''}>${name}</option>`).join('');
-                return `<article class="bg-bey-dark rounded-lg border ${match.playing?'border-bey-accent':'border-bey-border'} p-3 space-y-1">
-                    <p class="text-xs text-neutral-400">${label} · ${status}</p>
-                    <p class="text-sm font-bold break-words">${escapeHtmlFinal(match.p1.name)} ${match.score1||0} : ${match.score2||0} ${escapeHtmlFinal(match.p2.name)}</p>
-                    ${match.winner?`<p class="text-xs text-bey-accent">勝者 ${escapeHtmlFinal(match.winner.name)}</p>`:''}
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" ${ready&&busy?'disabled':''} class="bg-bey-accent text-bey-dark text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-40" onclick="openMatchModal(${r},${m})">${ready?'開打並計分':match.playing?'繼續計分':'查看／更正'}</button>
-                        ${ready?`<select id="cMove-${r}-${m}" aria-label="${label}換台" class="bg-bey-card border border-bey-border rounded-lg px-2 text-xs" onchange="moveCStation(${r},${m},this.value)">${options}</select>`:''}
-                    </div></article>`;
+            const togglePicker = open => {
+                picker.hidden = !open;
+                badge.setAttribute('aria-expanded', String(open));
+                (open ? picker : badge).focus();
             };
-            const waiting = games.filter(({match}) => !match.station && !match.winner);
-            board.innerHTML = `<h3 class="text-sm font-bold text-bey-gold mb-2">各台賽程</h3>
-                <div class="c-stations" style="--station-count:${count}">${names.slice(0,count).map((name,i) => {
-                    const list = games.filter(({match}) => match.station===i+1);
-                    list.sort((a,b) => rank(a.match)-rank(b.match) || b.r-a.r || a.m-b.m);
-                    const busy = list.some(({match})=>match.playing);
-                    return `<section class="bg-bey-dark/70 rounded-xl border border-bey-border p-3 space-y-2">
-                        <h4 class="flex justify-between text-sm font-bold"><span class="c-station-label" data-station="${i+1}">${name}</span><span class="text-xs text-neutral-400">${busy?'使用中':'空台'}</span></h4>
-                        ${list.map(game=>card(game,busy)).join('')||'<p class="text-xs text-neutral-400">目前沒有場次</p>'}</section>`;
-                }).join('')}</div>
-                ${waiting.length?`<p class="mt-2 text-xs text-neutral-400">已就位，等空台 · ${waiting.map(({r,m})=>`第 ${r+1} 輪第 ${m+1} 場`).join('、')}</p>`:''}`;
+            badge.type = 'button';
+            badge.id = `cStation-${r}-${m}`;
+            badge.setAttribute('aria-label', `${badge.textContent}，換台`);
+            badge.setAttribute('aria-controls', picker.id);
+            badge.setAttribute('aria-expanded', 'false');
+            badge.onclick = event => { event.stopPropagation(); togglePicker(picker.hidden); };
+            picker.onclick = event => event.stopPropagation();
+            picker.onkeydown = event => {
+                if (event.key === 'Escape') {
+                    event.stopPropagation();
+                    togglePicker(false);
+                }
+            };
+            picker.onchange = () => moveCStation(r, m, picker.value);
+            label.append(picker);
         }
 
         function renderBracketTree() {
-            renderCStations();
             const container = document.getElementById('bracketTreeContainer');
             if (!container) return;
             if (!bracketData.rounds || bracketData.rounds.length === 0) {
@@ -1532,9 +1530,15 @@
                 const matchesDiv = document.createElement('div');
                 matchesDiv.className = rIdx === 0 ? "flex flex-col gap-4" : "flex flex-col gap-2";
 
-                round.forEach((m, mIdx) => {
+                const stationOrder = match => match.station ?? Number.POSITIVE_INFINITY;
+                const matches = round.map((match, index) => ({ match, index }));
+                matches.sort((a, b) => stationOrder(a.match) - stationOrder(b.match) || a.index - b.index);
+                matches.forEach(({ match: m, index: mIdx }, displayIndex) => {
                     const matchCard = document.createElement('div');
                     matchCard.className = "bg-bey-dark border border-bey-border hover:border-bey-accent rounded-2xl p-3 shadow-lg space-y-2 cursor-pointer transition-all";
+                    if (displayIndex > 0 && m.station !== matches[displayIndex - 1].match.station) {
+                        matchCard.classList.add('c-station-group-start');
+                    }
                     if (!treeSwapMode) matchCard.setAttribute('onclick', `openMatchModal(${rIdx}, ${mIdx})`);
 
                     const p1IsWinner = m.winner && m.winner.id === m.p1?.id;
@@ -1576,12 +1580,9 @@
                     const matchLabel = document.createElement('div');
                     matchLabel.className = 'c-match-label px-2';
                     matchLabel.textContent = `第 ${mIdx + 1} 場`;
-                    if (m.station) {
-                        const stationLabel = document.createElement('span');
-                        stationLabel.className = 'c-station-label';
-                        stationLabel.dataset.station = m.station;
-                        stationLabel.textContent = `第 ${m.station} 台`;
-                        matchLabel.append(' · ', stationLabel);
+                    renderCMatchStation(m, rIdx, mIdx, matchLabel);
+                    if (m.playing || (m.winner && cPlayable(m))) {
+                        matchLabel.append(m.playing ? ' · 比賽中' : ' · 已結束');
                     }
                     matchCard.prepend(matchLabel);
                     matchesDiv.appendChild(matchCard);
