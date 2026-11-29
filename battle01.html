@@ -218,8 +218,7 @@
                     </div>
 
                     <nav aria-label="選手名單分頁" class="mb-3 flex flex-wrap items-center gap-2">
-                        <button type="button" id="playerPageUp" onclick="changePlayerPage(-1)" aria-controls="playerTableBody" aria-label="上，前一頁" class="min-h-[44px] min-w-[56px] rounded-lg border border-bey-border bg-bey-dark px-3 font-bold text-sm disabled:opacity-40">↑ 上</button>
-                        <button type="button" id="playerPageDown" onclick="changePlayerPage(1)" aria-controls="playerTableBody" aria-label="下，下一頁" class="min-h-[44px] min-w-[56px] rounded-lg border border-bey-border bg-bey-dark px-3 font-bold text-sm disabled:opacity-40">↓ 下</button>
+                        <div id="playerPageButtons" class="flex flex-wrap gap-2"></div>
                         <span id="playerPageStatus" aria-live="polite" class="text-xs text-neutral-400"></span>
                     </nav>
                     <div class="overflow-x-auto rounded-xl border border-bey-border/60">
@@ -901,11 +900,6 @@
         let playerPage = 0;
         let playerPageQuery = '';
 
-        function changePlayerPage(direction) {
-            playerPage += direction;
-            renderPlayerTable();
-        }
-
         function renderPlayerTable() {
             const tbody = document.getElementById('playerTableBody');
             const query = document.getElementById('playerSearchInput').value.toLowerCase();
@@ -919,8 +913,24 @@
             const pageCount = Math.max(1, Math.ceil(filtered.length / playerPageSize));
             playerPage = Math.max(0, Math.min(playerPage, pageCount - 1));
             const start = playerPage * playerPageSize;
-            document.getElementById('playerPageUp').disabled = playerPage === 0;
-            document.getElementById('playerPageDown').disabled = playerPage === pageCount - 1;
+            const pageButtons = document.getElementById('playerPageButtons');
+            pageButtons.replaceChildren();
+            for (let page = 0; filtered.length && page < pageCount; page++) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = `第 ${page + 1} 頁`;
+                button.className = 'min-h-[44px] rounded-lg border border-bey-border px-3 font-bold text-sm ' +
+                    (page === playerPage ? 'bg-bey-accent text-bey-dark' : 'bg-bey-dark text-white');
+                button.setAttribute('aria-controls', 'playerTableBody');
+                if (page === playerPage) button.setAttribute('aria-current', 'page');
+                button.onclick = () => {
+                    if (page === playerPage) return;
+                    playerPage = page;
+                    renderPlayerTable();
+                    pageButtons.querySelector('[aria-current="page"]')?.focus();
+                };
+                pageButtons.appendChild(button);
+            }
             document.getElementById('playerPageStatus').textContent = filtered.length
                 ? `第 ${playerPage + 1}／${pageCount} 頁 · 共 ${filtered.length} 人` : '0 人';
 
