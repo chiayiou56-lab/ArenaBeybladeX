@@ -26,43 +26,69 @@
         url("a7-arena-background.jpg") center top / cover no-repeat,
         linear-gradient(145deg, #292427, #161416);
     }
-    .toolkit { width: min(100%, 620px); }
-    nav { display: grid; gap: 12px; }
+    .toolkit {
+      display: grid;
+      gap: 14px;
+      width: min(100%, 760px);
+    }
     .tool {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      position: relative;
+      display: grid;
+      place-items: center;
       min-height: 56px;
-      padding: 12px 18px;
-      border: 2px solid #e83d54;
-      border-radius: 10px;
-      background: #080809;
+      aspect-ratio: 940 / 184;
       color: #fff;
-      font-size: 1.125rem;
-      font-weight: 700;
+      font-size: clamp(.95rem, 3.5vw, 1.2rem);
+      font-weight: 800;
+      text-align: center;
       text-decoration: none;
       animation: glow 4s ease-in-out infinite alternate;
-      transition: background-color .18s ease, transform .18s ease;
+      transition: transform .18s ease;
     }
-    .tool:hover, .tool:focus-visible { background: #2d0a11; transform: translateY(-2px); }
+    .tool span, .tool::after {
+      clip-path: polygon(2.9% 0, 97.1% 0, 100% 15%, 100% 85%, 97.1% 100%, 2.9% 100%, 0 85%, 0 15%);
+    }
+    .tool span {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      padding: 0 12px;
+      background: #141416;
+      border: 2px solid #e83d54;
+    }
+    .tool::after {
+      position: absolute;
+      inset: 0;
+      background: url("a7-arena-buttons.jpg") var(--art-position) 67.59% / 231.064% 393.478% no-repeat;
+      content: "";
+      pointer-events: none;
+    }
+    .tool--assistant { --art-position: 8.766%; }
+    .tool--live { --art-position: 88.312%; }
+    .tool:hover, .tool:focus-visible { transform: translateY(-2px); }
     .tool:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-    .arrow { color: #ff6074; font-size: 1.5em; line-height: 1; }
-    @media (min-width: 540px) { nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 640px) {
+      .toolkit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @keyframes glow {
-      from { box-shadow: 0 2px 8px #98001f45; }
-      to { box-shadow: 0 2px 18px #be00266b; }
+      from { filter: drop-shadow(0 2px 4px #1b1015a6); }
+      to { filter: drop-shadow(0 2px 8px #a7002490); }
     }
     @media (prefers-reduced-motion: reduce) {
       .tool { animation: none; transition: none; }
       .tool:hover, .tool:focus-visible { transform: none; }
+    }
+    @media (forced-colors: active) {
+      .tool::after { display: none; }
     }
   </style>
 </head>
 <body>
   <main>
     <nav class="toolkit" aria-label="小工具">
-        <a class="tool" href="battle01.html">比賽助手 <span class="arrow" aria-hidden="true">›</span></a>
-        <a class="tool" href="battlelive.html">即時賽程 <span class="arrow" aria-hidden="true">›</span></a>
+      <a class="tool tool--assistant" href="battle01.html"><span>BeyBlade X比賽助手</span></a>
+      <a class="tool tool--live" href="battlelive.html"><span>即時賽程</span></a>
     </nav>
   </main>
 </body>
