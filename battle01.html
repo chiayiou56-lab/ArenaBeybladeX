@@ -20,11 +20,15 @@
             theme: {
                 extend: {
                     colors: {
-                        'bey-dark': '#141416',
-                        'bey-card': '#201d20',
-                        'bey-border': '#454045',
-                        'bey-gold': '#f5f5f5',
-                        'bey-accent': '#ff697c',
+                        'bey-dark': '#1d242a',
+                        'bey-card': '#262e35',
+                        'bey-border': '#47535c',
+                        'bey-gold': '#e5edf1',
+                        'bey-accent': '#e0a6a0',
+                        red: {300:'#edbeb8', 400:'#dfa7a0', 500:'#b77871', 600:'#a76963', 700:'#995e58'},
+                        rose: {400:'#e0a6a0', 500:'#b77871', 600:'#a76963', 700:'#995e58'},
+                        neutral: {100:'#e5edf1', 200:'#d9e2e7', 300:'#ccd7de', 400:'#becbd2', 500:'#9aabb5', 600:'#586670', 700:'#43515b', 800:'#303b43', 900:'#262e35', 950:'#1d242a'},
+                        white: '#edf1f3',
                     },
                     fontFamily: {
                         sans: ['Inter', 'sans-serif'],
@@ -37,24 +41,27 @@
     <style>
         :root { color-scheme: dark; }
         body {
-            background-image: radial-gradient(ellipse at 90% 0, #64132566, transparent 44rem),
-                              repeating-linear-gradient(135deg, #ffffff06 0 1px, transparent 1px 12px);
+            background-image: radial-gradient(ellipse at 90% 0, #47535c35, transparent 44rem);
         }
-        header { box-shadow: inset 0 3px #e83d54, 0 10px 30px #0007; }
+        header { box-shadow: inset 0 3px #a86660, 0 10px 30px #0007; }
         header h1 { flex-wrap: wrap; text-wrap: balance; }
         nav button {
             clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
         }
         nav button:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+        .c-stations { display:grid; grid-template-columns:1fr; gap:12px; }
+        @media (min-width: 768px) {
+            .c-stations { grid-template-columns:repeat(var(--station-count, 2), minmax(0, 1fr)); }
+        }
         .c-match-label { color: #dedbdd; font-size: .6875rem; font-weight: 700; }
         .c-source { color: #d0cbcf; }
 
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #141416; }
-        ::-webkit-scrollbar-thumb { background: #514a51; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #e83d54; }
-        .glow-white { text-shadow: 0 0 12px rgba(255, 255, 255, 0.6); }
-        .glow-red { text-shadow: 0 0 12px rgba(232, 61, 84, 0.6); }
+        ::-webkit-scrollbar-track { background: #1d242a; }
+        ::-webkit-scrollbar-thumb { background: #586670; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a86660; }
+        .glow-white { text-shadow: none; }
+        .glow-red { text-shadow: none; }
         [x-cloak] { display: none !important; }
     </style>
 </head>
@@ -249,6 +256,14 @@
                 <!-- Action & Status Bar -->
                 <div class="flex flex-col sm:flex-row items-center justify-between bg-bey-dark/70 border border-bey-border p-4 rounded-xl gap-4">
                     <div class="text-xs space-y-1">
+                        <div class="flex items-center gap-2 pb-2">
+                            <label for="cStationCount" class="font-bold text-bey-gold">比賽台數</label>
+                            <select id="cStationCount" onchange="setCStationCount(this.value)" class="bg-bey-card text-white border border-bey-border rounded-lg px-3 py-2">
+                                <option value="2">2 台</option>
+                                <option value="3">3 台</option>
+                            </select>
+                            <span class="text-neutral-400">下次抽籤套用</span>
+                        </div>
                         <div>當前選定規模：<span id="currentSizeLabel" class="font-bold text-bey-gold font-orbitron">16 人賽制</span></div>
                         <div>有效報名選手：<span id="activePlayerCountLabel" class="font-bold text-bey-accent font-orbitron">0</span> 人 (優先抽取已繳費選手)</div>
                     </div>
@@ -278,9 +293,9 @@
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-bey-border pb-4 gap-3">
                     <div>
                         <h2 class="font-orbitron font-bold text-base text-bey-accent flex items-center space-x-2">
-                            <i class="fa-solid fa-sitemap"></i><span>淘汰賽對戰樹狀圖 (限顯示前三輪)</span>
+                            <i class="fa-solid fa-sitemap"></i><span>淘汰賽與各台賽程</span>
                         </h2>
-                        <p class="text-xs text-neutral-400 mt-1">抽籤後列出所有輪次。相鄰場次勝者依序晉級，雙方就位後即可計分。</p>
+                        <p class="text-xs text-neutral-400 mt-1">相鄰場次勝者固定晉級。後續場次雙方就位、有空台即可提早開打。</p>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button onclick="confirmBracketReset()" class="px-4 py-2 bg-gradient-to-r from-bey-accent to-red-600 hover:from-red-500 hover:to-red-700 text-bey-dark font-bold text-xs rounded-xl shadow-md transition-all">
@@ -295,9 +310,12 @@
                     <div id="treeSwapActions" class="hidden flex flex-wrap gap-2 items-center"><span id="treeSwapSelection" class="text-xs text-bey-gold flex-1">尚未選取選手</span><button onclick="confirmTreeSwap()" class="bg-red-400 text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">確認對調</button><button onclick="clearTreeSwapSelection()" class="bg-neutral-700 text-white rounded-lg px-4 py-2 text-xs font-bold">清除選取</button></div>
                 </div>
 
+                <section aria-label="各台賽程" id="cStationBoard"></section>
+
+                <h3 class="text-sm font-bold text-bey-gold">完整晉級樹</h3>
                 <!-- Horizontal Scrollable Bracket Area -->
                 <div class="overflow-x-auto pb-4 pt-2">
-                    <div id="bracketTreeContainer" class="flex items-stretch space-x-8 min-w-max px-2">
+                    <div id="bracketTreeContainer" class="flex items-start gap-4 min-w-max px-2">
                         <div class="text-neutral-500 text-xs py-12 text-center w-full">請先至 B 頁面完成抽籤並初始化對戰樹。</div>
                     </div>
                 </div>
@@ -571,6 +589,7 @@
         let bracketData = { rounds: [] };
         let top3Data = { players: [], matches: [] };
         let publicSettings = { c: false, d: false };
+        let cStationCount = 2;
         let activeModalRef = { rIdx: null, mIdx: null };
         let activeDModalIdx = null;
         let cSidesSwapped = false;
@@ -609,13 +628,18 @@
                     const cloudData = snapshot.val();
                     if (cloudData) {
                         const oldTarget = bracketData.target;
-                        if (activeModalRef.rIdx !== null) {
+                        const { rIdx, mIdx, baseline } = activeModalRef;
+                        const incomingMatch = cloudData.bracketData?.rounds?.[rIdx]?.[mIdx];
+                        const localMatch = bracketData.rounds?.[rIdx]?.[mIdx];
+                        const keepMatch = localMatch && incomingMatch && cMatchSnapshot(incomingMatch) === baseline;
+                        if (rIdx !== null && !keepMatch) {
                             document.getElementById('matchModal').classList.add('hidden');
                             activeModalRef = { rIdx: null, mIdx: null };
                             showToast('雲端賽程已更新，請重新開啟對戰確認比分');
                         }
                         players = cloudData.players || [];
                         tournamentSize = cloudData.tournamentSize !== undefined ? cloudData.tournamentSize : 16;
+                        cStationCount = Number(cloudData.cStationCount ?? cloudData.bracketData?.stationCount) === 3 ? 3 : 2;
                         assignedSeeds = cloudData.assignedSeeds || [];
                         bracketData = cloudData.bracketData || { rounds: [] };
                         top3Data = cloudData.top3Data || { players: [], matches: [] };
@@ -623,6 +647,7 @@
                         renderPublicSettings();
 
                         migrateCBracket();
+                        if (keepMatch) bracketData.rounds[rIdx][mIdx] = localMatch;
                         if (oldTarget !== bracketData.target) selectCFinalFormat();
                         saveAllToStorage(false);
                         renderPlayerTable();
@@ -723,6 +748,7 @@
             const payload = {
                 players,
                 tournamentSize,
+                cStationCount,
                 assignedSeeds,
                 bracketData,
                 top3Data,
@@ -730,6 +756,7 @@
             };
             localStorage.setItem('bey_players', JSON.stringify(players));
             localStorage.setItem('bey_size', JSON.stringify(tournamentSize));
+            localStorage.setItem('bey_c_station_count', String(cStationCount));
             localStorage.setItem('bey_seeds', JSON.stringify(assignedSeeds));
             localStorage.setItem('bey_bracket', JSON.stringify(bracketData));
             localStorage.setItem('bey_top3', JSON.stringify(top3Data));
@@ -754,6 +781,7 @@
                 if (sd) assignedSeeds = JSON.parse(sd);
                 const b = localStorage.getItem('bey_bracket');
                 if (b) bracketData = JSON.parse(b);
+                cStationCount = Number(localStorage.getItem('bey_c_station_count') ?? bracketData.stationCount) === 3 ? 3 : 2;
                 const t = localStorage.getItem('bey_top3');
                 if (t) top3Data = JSON.parse(t);
                 const visibility = localStorage.getItem('bey_public_settings');
@@ -991,7 +1019,13 @@
             setTournamentSize(n);
         }
 
+        function setCStationCount(value) {
+            cStationCount = Number(value) === 3 ? 3 : 2;
+            saveAllToStorage();
+        }
+
         function updatePageBUI() {
+            document.getElementById('cStationCount').value = String(cStationCount);
             [16, 24].forEach(sz => {
                 const btn = document.getElementById(`sizeBtn${sz}`);
                 if (btn) {
@@ -1021,6 +1055,9 @@
         function executeShuffleAndAssign() {
             let pool = [...players];
             if (pool.length === 0) { showToast('請先於 A 頁面新增選手'); return; }
+            if (bracketData.rounds?.some(round => round.some(m =>
+                m.playing || m.score1 || m.score2 || (cPlayable(m) && isCEntrant(m.winner)))) &&
+                !confirm('重新抽籤會清除 C 頁既有場次、分台及比分。確定繼續？')) return;
 
             const shuffled = shuffleCEntrants(pool);
             const totalSlots = tournamentSize % 2 === 0 ? tournamentSize : tournamentSize + 1;
@@ -1048,6 +1085,7 @@
 
             renderAssignedSeeds();
             generateBracketFromDraw();
+            switchTab('C');
         }
 
         function renderAssignedSeeds() {
@@ -1109,6 +1147,10 @@
         }
         function confirmTreeSwap() {
             if (treeSwapSelected.length !== 2) { showToast('請先點選兩位不同選手'); return; }
+            if (bracketData.rounds.some(round => round.some(m => m.playing))) {
+                showToast('請先完成進行中的場次，再對調選手');
+                return;
+            }
             const [i,j] = treeSwapSelected;
             const first = bracketData.rounds?.[0] || [];
             const slotA = first[Math.floor(i/2)], slotB = first[Math.floor(j/2)];
@@ -1183,7 +1225,9 @@
             const detail = bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
             if (!confirm(`確定重置 C 頁所有輪次的比分與勝負？${detail}`)) return;
             for (const m of first) resetCResult(m);
-            bracketData = { fixedVersion: 1, target: bracketData.target, rounds: [first] };
+            const { target, stationCount } = bracketData;
+            bracketData = { fixedVersion: 1, target, rounds: [first] };
+            if (stationCount) bracketData.stationCount = stationCount;
             extendCBracket();
             saveAllToStorage();
             renderBracketTree();
@@ -1223,6 +1267,7 @@
         function resetCResult(match) {
             match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
             match.winner = null;
+            delete match.playing;
         }
 
         function makeCMatch(p1, p2, seed1 = '-', seed2 = '-') {
@@ -1249,7 +1294,10 @@
                 const b = first.length < contested ? entrants[i++] : byes.shift();
                 first.push(makeCMatch(a.player, b?.player || makeCBye(`FIRST_${i}`), a.seedNum, b?.seedNum));
             }
-            bracketData = { fixedVersion: 1, target, rounds: first.length ? [first] : [] };
+            bracketData = { fixedVersion: 1, target, stationCount: cStationCount, rounds: first.length ? [first] : [] };
+            const opening = first.filter(cPlayable);
+            const stationSlots = shuffleCEntrants(opening.map((_, i) => i % cStationCount + 1));
+            opening.forEach((match, i) => { match.station = stationSlots[i]; });
             extendCBracket();
             selectCFinalFormat();
             saveAllToStorage();
@@ -1308,7 +1356,10 @@
                     changed ||= !sameCPlayer(match[key], player);
                     match[key] = player;
                 }
-                if (changed) resetCResult(match);
+                if (changed) {
+                    resetCResult(match);
+                    if (rIdx > 0) delete match.station;
+                }
                 const { p1, p2 } = match;
                 if (isByePlayer(p1) && isCEntrant(p2)) match.winner = p2;
                 else if (isByePlayer(p2) && isCEntrant(p1)) match.winner = p1;
@@ -1316,6 +1367,7 @@
                 else match.winner = sameCPlayer(match.winner, p1) ? p1
                     : sameCPlayer(match.winner, p2) ? p2 : null;
             }));
+            updateCStations();
         }
 
         function migrateCBracket() {
@@ -1359,7 +1411,96 @@
             return '';
         }
 
+        function cPlayable(match) {
+            return isCEntrant(match?.p1) && isCEntrant(match?.p2);
+        }
+
+        function cMatchSnapshot(match) {
+            return JSON.stringify([match.p1?.id, match.p2?.id, match.score1 || 0, match.score2 || 0,
+                match.fault1 || 0, match.fault2 || 0, match.winner?.id, match.station, !!match.playing]);
+        }
+
+        function cStationGames() {
+            return (bracketData.rounds || []).flatMap((round, r) =>
+                round.flatMap((match, m) => cPlayable(match) ? [{match, r, m}] : []));
+        }
+
+        function updateCStations() {
+            const count = bracketData.stationCount;
+            if (!count) return;
+            for (const match of bracketData.rounds[0] || []) {
+                if (!cPlayable(match)) delete match.station;
+            }
+            const games = cStationGames();
+            const stations = Array.from({length: count}, (_, i) => i + 1);
+            const counts = stations.map(station => games.filter(({match, r}) => r === 0 && match.station === station).length);
+            for (const {match, r} of games) {
+                if (r || match.station) continue;
+                const i = counts.indexOf(Math.min(...counts));
+                match.station = stations[i];
+                counts[i]++;
+            }
+            for (const station of stations) {
+                if (games.some(({match, r}) => match.station === station &&
+                    (match.playing || (r > 0 && !match.winner)))) continue;
+                const next = games.find(({match, r}) => r > 0 && !match.winner && !match.station);
+                if (next) next.match.station = station;
+            }
+        }
+
+        function moveCStation(r, m, value) {
+            const match = bracketData.rounds?.[r]?.[m];
+            const station = Number(value);
+            if (!cPlayable(match) || match.playing || match.winner ||
+                !Number.isInteger(station) || station < 1 || station > bracketData.stationCount) return;
+            match.station = station;
+            updateCStations();
+            saveAllToStorage();
+            renderBracketTree();
+            document.getElementById(`cMove-${r}-${m}`)?.focus();
+        }
+
+        function renderCStations() {
+            const board = document.getElementById('cStationBoard');
+            const count = bracketData.stationCount;
+            if (!count) {
+                board.innerHTML = bracketData.rounds?.length
+                    ? '<p class="text-xs text-neutral-400">這份賽程沿用舊版，可直接從晉級樹計分。B 頁下次抽籤時會自動分台。</p>' : '';
+                return;
+            }
+            const games = cStationGames();
+            const names = ['第一台', '第二台', '第三台'];
+            const rank = match => match.playing ? 0 : match.winner ? 2 : 1;
+            const card = ({match, r, m}, busy) => {
+                const label = `第 ${r+1} 輪第 ${m+1} 場`;
+                const ready = !match.playing && !match.winner;
+                const status = ['比賽中', '待開打', '已結束'][rank(match)];
+                const options = names.slice(0,count).map((name,i) =>
+                    `<option value="${i+1}" ${match.station===i+1?'selected':''}>${name}</option>`).join('');
+                return `<article class="bg-bey-dark rounded-lg border ${match.playing?'border-bey-accent':'border-bey-border'} p-3 space-y-1">
+                    <p class="text-xs text-neutral-400">${label} · ${status}</p>
+                    <p class="text-sm font-bold break-words">${escapeHtmlFinal(match.p1.name)} ${match.score1||0} : ${match.score2||0} ${escapeHtmlFinal(match.p2.name)}</p>
+                    ${match.winner?`<p class="text-xs text-bey-accent">勝者 ${escapeHtmlFinal(match.winner.name)}</p>`:''}
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" ${ready&&busy?'disabled':''} class="bg-bey-accent text-bey-dark text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-40" onclick="openMatchModal(${r},${m})">${ready?'開打並計分':match.playing?'繼續計分':'查看／更正'}</button>
+                        ${ready?`<select id="cMove-${r}-${m}" aria-label="${label}換台" class="bg-bey-card border border-bey-border rounded-lg px-2 text-xs" onchange="moveCStation(${r},${m},this.value)">${options}</select>`:''}
+                    </div></article>`;
+            };
+            const waiting = games.filter(({match}) => !match.station && !match.winner);
+            board.innerHTML = `<h3 class="text-sm font-bold text-bey-gold mb-2">各台賽程</h3>
+                <div class="c-stations" style="--station-count:${count}">${names.slice(0,count).map((name,i) => {
+                    const list = games.filter(({match}) => match.station===i+1);
+                    list.sort((a,b) => rank(a.match)-rank(b.match) || b.r-a.r || a.m-b.m);
+                    const busy = list.some(({match})=>match.playing);
+                    return `<section class="bg-bey-dark/70 rounded-xl border border-bey-border p-3 space-y-2">
+                        <h4 class="flex justify-between text-sm font-bold">${name}<span class="text-xs text-neutral-400">${busy?'使用中':'空台'}</span></h4>
+                        ${list.map(game=>card(game,busy)).join('')||'<p class="text-xs text-neutral-400">目前沒有場次</p>'}</section>`;
+                }).join('')}</div>
+                ${waiting.length?`<p class="mt-2 text-xs text-neutral-400">已就位，等空台 · ${waiting.map(({r,m})=>`第 ${r+1} 輪第 ${m+1} 場`).join('、')}</p>`:''}`;
+        }
+
         function renderBracketTree() {
+            renderCStations();
             const container = document.getElementById('bracketTreeContainer');
             if (!container) return;
             if (!bracketData.rounds || bracketData.rounds.length === 0) {
@@ -1381,7 +1522,7 @@
                 col.appendChild(header);
 
                 const matchesDiv = document.createElement('div');
-                matchesDiv.className = "flex flex-col justify-around space-y-4 flex-grow";
+                matchesDiv.className = rIdx === 0 ? "flex flex-col gap-4" : "flex flex-col gap-2";
 
                 round.forEach((m, mIdx) => {
                     const matchCard = document.createElement('div');
@@ -1390,8 +1531,8 @@
 
                     const p1IsWinner = m.winner && m.winner.id === m.p1?.id;
                     const p2IsWinner = m.winner && m.winner.id === m.p2?.id;
-                    const p1Crown = p1IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1 animate-pulse"></i>' : '';
-                    const p2Crown = p2IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1 animate-pulse"></i>' : '';
+                    const p1Crown = p1IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1"></i>' : '';
+                    const p2Crown = p2IsWinner ? '<i class="fa-solid fa-crown text-bey-gold ml-1"></i>' : '';
 
                     const p1Tag = getPlayerPaymentTag(m.p1);
                     const p2Tag = getPlayerPaymentTag(m.p2);
@@ -1426,7 +1567,7 @@
                     } else if(treeSwapMode) matchCard.classList.add('opacity-60');
                     const matchLabel = document.createElement('div');
                     matchLabel.className = 'c-match-label px-2';
-                    matchLabel.textContent = `第 ${mIdx + 1} 場`;
+                    matchLabel.textContent = `第 ${mIdx + 1} 場${m.station ? ` · 第 ${m.station} 台` : ""}`;
                     matchCard.prepend(matchLabel);
                     matchesDiv.appendChild(matchCard);
                 });
@@ -1445,8 +1586,19 @@
                 return;
             }
 
-            activeModalRef = { rIdx, mIdx };
-            document.getElementById('modalMatchTitle').innerText = `淘汰賽比分設定 (Round ${rIdx + 1} - Match ${mIdx + 1})`;
+            if (bracketData.stationCount && !m.winner && !m.playing) {
+                if (!m.station) { showToast('等待空台分配後即可開打'); return; }
+                if (cStationGames().some(({match}) => match.station === m.station && match.playing)) {
+                    showToast('此台比賽進行中，可等候或手動換台');
+                    return;
+                }
+                m.playing = true;
+                saveAllToStorage();
+                renderBracketTree();
+            }
+            activeModalRef = { rIdx, mIdx, baseline: cMatchSnapshot(m) };
+            const stationLabel = m.station ? ` · 第 ${m.station} 台` : '';
+            document.getElementById('modalMatchTitle').innerText = `第 ${rIdx + 1} 輪第 ${mIdx + 1} 場${stationLabel} · 計分`;
             document.getElementById('modalP1Seed').innerText = `#${m.seed1 || '00'}`;
             document.getElementById('modalP1Name').innerText = m.p1.name;
             document.getElementById('modalP1Score').innerText = m.score1 || 0;
@@ -1455,7 +1607,7 @@
             document.getElementById('modalP2Name').innerText = m.p2.name;
             document.getElementById('modalP2Score').innerText = m.score2 || 0;
 
-            activeFaults = { p1: 0, p2: 0 };
+            activeFaults = { p1: m.fault1 || 0, p2: m.fault2 || 0 };
             updateFaultButtons();
 
             document.getElementById('matchModal').classList.remove('hidden');
@@ -1463,6 +1615,12 @@
         }
 
         function closeMatchModal() {
+            const { rIdx, mIdx } = activeModalRef;
+            const match = bracketData.rounds?.[rIdx]?.[mIdx];
+            if (match) {
+                match.fault1 = activeFaults.p1;
+                match.fault2 = activeFaults.p2;
+            }
             document.getElementById('matchModal').classList.add('hidden');
             activeModalRef = { rIdx: null, mIdx: null };
             propagateBracketWinners();
@@ -1528,6 +1686,7 @@
             } else {
                 m.winner = m.p2;
             }
+            delete m.playing;
             closeMatchModal();
             showToast('已確認勝者並晉級！');
         }
