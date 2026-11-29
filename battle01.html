@@ -168,8 +168,9 @@
 
                 <!-- Header Utilities -->
                 <div class="flex items-center space-x-2">
-                    <button onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
-                        <i class="fa-solid fa-cloud"></i><span>雲端設定</span>
+                    <button type="button" id="cloudToggle" onclick="toggleArenaCloud()" aria-label="雲端同步" aria-pressed="false" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">雲端：關</button>
+                    <button aria-label="雲端設定" onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
+                        <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">雲端設定</span>
                     </button>
                 </div>
             </div>
@@ -529,7 +530,7 @@
                 </h3>
                 <button onclick="closeCloudModal()" class="text-neutral-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <p class="text-xs text-neutral-400">請貼上 Firebase 的 JSON 設定碼。A7 Arena 會同步到專用的 a7Arena 路徑。</p>
+            <p class="text-xs text-neutral-400">已內建 A7 Arena 的共用雲端。開啟同步後會載入共用賽事。若要改用其他 Firebase，可以在下方更換設定。</p>
             <div>
                 <label class="block font-bold text-neutral-300 mb-1.5 text-xs">Firebase Config (JSON 格式)</label>
                 <textarea id="cloudConfigText" rows="6" placeholder='{
@@ -540,7 +541,7 @@
             </div>
             <div class="flex justify-end gap-2.5 pt-3 border-t border-bey-border">
                 <button onclick="closeCloudModal()" class="px-4 py-2 border border-bey-border rounded-xl font-bold text-xs text-neutral-400 hover:text-white">取消</button>
-                <button onclick="saveCloudConfig()" class="px-5 py-2 bg-bey-accent text-bey-dark rounded-xl font-bold text-xs shadow-md hover:bg-red-400">儲存並連線</button>
+                <button onclick="saveCloudConfig()" class="px-5 py-2 bg-bey-accent text-bey-dark rounded-xl font-bold text-xs shadow-md hover:bg-red-400">儲存設定</button>
             </div>
         </div>
     </div>
@@ -665,10 +666,21 @@
         let activeFaults = { p1: 0, p2: 0 };
 
         const arenaCloudPath = 'a7Arena';
+        const defaultArenaFirebase = {
+            apiKey: 'AIzaSyC--ACJtcLYPDukAiUFb5Ew1KLacynti7g',
+            authDomain: 'fir-config-276df.firebaseapp.com',
+            projectId: 'fir-config-276df',
+            storageBucket: 'fir-config-276df.appspot.com',
+            messagingSenderId: '668262487593',
+            appId: '1:668262487593:web:4469c185f7c625cde12e38',
+            measurementId: 'G-S32FYB9P9J',
+            databaseURL: 'https://fir-config-276df-default-rtdb.asia-southeast1.firebasedatabase.app'
+        };
         let isCloudConnected = false;
         let arenaCloud = null;
         let arenaCloudSession = 0;
-        let cloudConfigText = localStorage.getItem('a7_arena_cloud_config') || '';
+        let cloudConfigText = localStorage.getItem('a7_arena_cloud_config') || JSON.stringify(defaultArenaFirebase, null, 2);
+        let arenaCloudEnabled = localStorage.getItem('a7_arena_cloud_enabled') === 'true';
 
         // Initialize on load
         window.onload = function() {
@@ -686,6 +698,12 @@
             renderPublicSettings();
         };
 
+        function toggleArenaCloud() {
+            arenaCloudEnabled = !arenaCloudEnabled;
+            localStorage.setItem('a7_arena_cloud_enabled', String(arenaCloudEnabled));
+            initFirebase();
+        }
+
         function initFirebase() {
             const session = ++arenaCloudSession;
             if (arenaCloud) {
@@ -694,8 +712,8 @@
                 arenaCloud = null;
             }
             isCloudConnected = false;
-            updateCloudStatusUI(false);
-            if (!cloudConfigText.trim()) return;
+            updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
+            if (!arenaCloudEnabled) return;
             try {
                 const config = JSON.parse(cloudConfigText);
                 const app = firebase.initializeApp(config, `a7-arena-${session}`);
@@ -737,33 +755,33 @@
                         renderRandomPlayerDrawUI();
                     }
                     isCloudConnected = true;
-                    updateCloudStatusUI(true);
+                    updateCloudStatusUI('connected');
                 }, error => {
                     if (session !== arenaCloudSession) return;
                     console.error('Firebase 讀取失敗:', error);
                     isCloudConnected = false;
-                    updateCloudStatusUI(false);
+                    updateCloudStatusUI('error');
                     showToast('無法讀取 A7 Arena 雲端資料，請檢查資料庫權限');
                 });
             } catch (e) {
                 console.error('Firebase 連線失敗:', e);
                 isCloudConnected = false;
-                updateCloudStatusUI(false);
+                updateCloudStatusUI('error');
+                showToast('無法連線至 A7 Arena 雲端，請檢查 Firebase 設定');
             }
         }
 
-        function updateCloudStatusUI(connected) {
+        function updateCloudStatusUI(state) {
             const badge = document.getElementById('cloud-status-badge');
-            const text = document.getElementById('cloud-status-text');
-            if (connected) {
-                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-red-500 text-neutral-950 shadow-2xs font-sans";
-                text.innerText = "雲端即時連線中";
-                badge.querySelector('i').className = "fa-solid fa-cloud text-[10px]";
-            } else {
-                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 bg-red-500 text-neutral-950 shadow-2xs font-sans";
-                text.innerText = "本機模式";
-                badge.querySelector('i').className = "fa-solid fa-cloud-slash text-[10px]";
-            }
+            const status = document.getElementById('cloud-status-text');
+            const toggle = document.getElementById('cloudToggle');
+            const labels = { off: '本機模式', connecting: '雲端連線中', connected: '雲端已連線', error: '雲端連線失敗' };
+            status.textContent = labels[state];
+            badge.querySelector('i').className = state === 'connected'
+                ? 'fa-solid fa-cloud text-[10px]' : 'fa-solid fa-cloud-slash text-[10px]';
+            toggle.textContent = arenaCloudEnabled ? '雲端：開' : '雲端：關';
+            toggle.setAttribute('aria-pressed', String(arenaCloudEnabled));
+            toggle.classList.toggle('text-bey-accent', arenaCloudEnabled);
         }
 
         function openCloudModal() {
@@ -787,11 +805,13 @@
                     return;
                 }
             }
-            localStorage.setItem('a7_arena_cloud_config', val);
-            cloudConfigText = val;
+            if (val) localStorage.setItem('a7_arena_cloud_config', val);
+            else localStorage.removeItem('a7_arena_cloud_config');
+            cloudConfigText = val || JSON.stringify(defaultArenaFirebase, null, 2);
+            document.getElementById('cloudConfigText').value = cloudConfigText;
             closeCloudModal();
             initFirebase();
-            if (!val) showToast('已切換至本機模式');
+            if (!arenaCloudEnabled) showToast('設定已儲存，需要同步時請開啟雲端');
         }
 
         function showToast(msg) {
