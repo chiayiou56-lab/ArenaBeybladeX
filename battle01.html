@@ -313,7 +313,7 @@
                         <h2 class="font-orbitron font-bold text-base text-bey-gold flex items-center space-x-2">
                             <i class="fa-solid fa-shuffle"></i><span>賽制抽籤與號碼分配</span>
                         </h2>
-                        <p class="text-xs text-neutral-400 mt-1">選擇賽事總人數規模，系統將隨機抽號並自動補齊輪空 (BYE)。</p>
+                        <p class="text-xs text-neutral-400 mt-1">選擇參賽上限。系統依實際抽籤人數比較留 3 人與留 4 人的路線，優先選輪空較少的方案。</p>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button onclick="refreshPageBData()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-all">
@@ -324,9 +324,9 @@
 
                 <!-- 賽制選擇 -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <button onclick="setTournamentSize(16)" id="sizeBtn16" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">16 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">取前4強循環</div></button>
-                    <button onclick="setTournamentSize(24)" id="sizeBtn24" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">24 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">取前3強循環</div></button>
-                    <div id="customSizeCard" class="p-3 rounded-xl border border-bey-border bg-bey-dark space-y-2"><label for="customTournamentSize" class="block font-bold text-sm text-bey-gold">自訂人數賽制</label><div class="flex gap-2"><input id="customTournamentSize" type="number" min="2" max="128" value="16" inputmode="numeric" class="w-full min-w-0 bg-bey-card border border-neutral-600 rounded-lg px-2 py-2 text-white text-sm" aria-label="自訂參賽人數"><button onclick="applyCustomTournamentSize()" class="shrink-0 bg-bey-accent text-bey-dark font-bold rounded-lg px-3 text-xs">套用</button></div><p class="text-[10px] text-neutral-400">2～128 人；每輪僅補足偶數籤位，直到決賽名額</p></div>
+                    <button onclick="setTournamentSize(16)" id="sizeBtn16" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">16 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">自動選擇決賽人數</div></button>
+                    <button onclick="setTournamentSize(24)" id="sizeBtn24" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">24 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">自動選擇決賽人數</div></button>
+                    <div id="customSizeCard" class="p-3 rounded-xl border border-bey-border bg-bey-dark space-y-2"><label for="customTournamentSize" class="block font-bold text-sm text-bey-gold">自訂人數賽制</label><div class="flex gap-2"><input id="customTournamentSize" type="number" min="2" max="128" value="16" inputmode="numeric" class="w-full min-w-0 bg-bey-card border border-neutral-600 rounded-lg px-2 py-2 text-white text-sm" aria-label="自訂參賽人數"><button onclick="applyCustomTournamentSize()" class="shrink-0 bg-bey-accent text-bey-dark font-bold rounded-lg px-3 text-xs">套用</button></div><p class="text-[10px] text-neutral-400">2～128 人；依實際抽籤人數選擇輪空最少的路線</p></div>
                 </div>
 
                 <!-- Action & Status Bar -->
@@ -350,7 +350,7 @@
 
                 <!-- Assigned Seed List Preview -->
                 <div class="space-y-3">
-                    <h3 class="font-orbitron font-bold text-xs text-neutral-300">已分配號碼籤表 (含輪空隨機分佈)</h3>
+                    <h3 class="font-orbitron font-bold text-xs text-neutral-300">已分配號碼籤表</h3>
                     <div id="assignedSeedGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 max-h-[400px] overflow-y-auto p-1">
                         <div class="col-span-full text-center py-8 text-neutral-500 text-xs">尚未進行抽籤，請點擊上方按鈕開始。</div>
                     </div>
@@ -767,6 +767,7 @@
                     const cloudData = snapshot.val();
                     if (cloudData) {
                         const oldTarget = bracketData.target;
+                        const oldAutomaticFinals = bracketData.automaticFinals;
                         const { rIdx, mIdx, baseline } = activeModalRef;
                         const incomingMatch = cloudData.bracketData?.rounds?.[rIdx]?.[mIdx];
                         const localMatch = bracketData.rounds?.[rIdx]?.[mIdx];
@@ -797,7 +798,7 @@
 
                         migrateCBracket();
                         if (keepMatch) bracketData.rounds[rIdx][mIdx] = localMatch;
-                        if (oldTarget !== bracketData.target) selectCFinalFormat();
+                        if (oldTarget !== bracketData.target || oldAutomaticFinals !== bracketData.automaticFinals) selectCFinalFormat();
                         saveAllToStorage(false);
                         renderPlayerTable();
                         updatePageBUI();
@@ -1091,12 +1092,7 @@
             if (!authorized) error = '裁判碼已過期或已停用，請重新輸入';
             else if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
             else if (request.kind === 'start') {
-                const busy = bracket.rounds.some(round => round.some(other =>
-                    other !== match && other.station === match.station && other.playing));
-                const finalsBusy = tournament.top3Data?.matches?.some(other =>
-                    other.refereePlaying && finalsRefereeStation(other) === match.station);
-                if (busy || finalsBusy) error = '這台已有進行中的對戰';
-                else if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
+                if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
                 else {
                     match.playing = true;
                     match.refereeUid = request.uid;
@@ -1145,12 +1141,9 @@
                 return fail('配對、台號或結果已變更，請重新選擇');
             }
             if (request.kind === 'start') {
-                const stageBusy = finals.matches.some(other => other !== match && other.refereePlaying &&
-                    ((request.station && finalsRefereeStation(other) === request.station) ||
-                        [other.p1?.id, other.p2?.id].some(id => id === match.p1.id || id === match.p2.id)));
-                const courtBusy = request.station && tournament.bracketData?.rounds?.some(round =>
-                    round.some(other => other.playing && other.station === request.station));
-                if (stageBusy || courtBusy) return fail('此台或參賽選手已有進行中的比賽');
+                const playerBusy = finals.matches.some(other => other !== match && other.refereePlaying &&
+                    [other.p1?.id, other.p2?.id].some(id => id === match.p1.id || id === match.p2.id));
+                if (playerBusy) return fail('參賽選手已有進行中的比賽');
                 if (match.refereePlaying && match.refereeUid !== request.uid) return fail('這場正在由其他人計分');
                 match.refereePlaying = true;
                 match.refereeUid = request.uid;
@@ -1531,6 +1524,7 @@
             renderPublicSettings();
             assignedSeeds = [];
             bracketData = { rounds: [] };
+            selectCFinalFormat();
             top3Data = { players: [], matches: [] };
             saveAllToStorage();
             renderPlayerTable();
@@ -1775,31 +1769,8 @@
                 m.playing || m.score1 || m.score2 || (cPlayable(m) && isCEntrant(m.winner)))) &&
                 !confirm('重新抽籤會清除 C 頁既有場次、分台及比分。確定繼續？')) return;
 
-            const shuffled = shuffleCEntrants(pool);
-            const totalSlots = tournamentSize % 2 === 0 ? tournamentSize : tournamentSize + 1;
-            const actualPlayerCount = Math.min(shuffled.length, tournamentSize);
-            const byeCount = totalSlots - actualPlayerCount;
-
-            let items = [];
-            for (let i = 0; i < actualPlayerCount; i++) {
-                items.push({ player: shuffled[i], isBye: false });
-            }
-            for (let i = 0; i < byeCount; i++) {
-                items.push({ player: { id: 'BYE_' + i, name: '輪空 (BYE)', paid: true }, isBye: true });
-            }
-
-            items = shuffleCEntrants(items);
-
-            assignedSeeds = [];
-            items.forEach((item, idx) => {
-                assignedSeeds.push({
-                    seedNum: idx + 1,
-                    player: item.player,
-                    isBye: item.isBye
-                });
-            });
-
-            renderAssignedSeeds();
+            assignedSeeds = shuffleCEntrants(pool).slice(0, tournamentSize)
+                .map((player, index) => ({seedNum:index + 1,player,isBye:false}));
             generateBracketFromDraw();
             switchTab('C');
         }
@@ -1941,9 +1912,10 @@
             const detail = bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
             if (!confirm(`確定重置 C 頁所有輪次的比分與勝負？${detail}`)) return;
             for (const m of first) resetCResult(m);
-            const { target, stationCount } = bracketData;
+            const { target, stationCount, automaticFinals } = bracketData;
             bracketData = { fixedVersion: 1, target, rounds: [first] };
             if (stationCount) bracketData.stationCount = stationCount;
+            if (automaticFinals) bracketData.automaticFinals = true;
             extendCBracket();
             saveAllToStorage();
             renderBracketTree();
@@ -1980,6 +1952,35 @@
             return size === 24 ? 3 : Math.min(4, Math.max(2, size));
         }
 
+        function compareCPlans(a, b) {
+            return a.byes - b.byes || a.concentration - b.concentration ||
+                a.pairs.length - b.pairs.length || b.target - a.target;
+        }
+
+        function planCRoute(entrants, target) {
+            const plans = new Map([[target, {target,byes:0,concentration:0,pairs:[]}]]);
+            for (let count = target + 1; count <= entrants; count++) {
+                let best = null;
+                const maxPairs = Math.min(Math.floor(count / 2), count - target);
+                for (let pairs = maxPairs; pairs > 0; pairs--) {
+                    const next = plans.get(count - pairs);
+                    const byes = count - 2 * pairs;
+                    const candidate = {target,byes:byes + next.byes,
+                        concentration:byes ** 2 + next.concentration,pairs:[pairs,...next.pairs]};
+                    if (!best || compareCPlans(candidate, best) < 0) best = candidate;
+                }
+                plans.set(count, best);
+            }
+            return plans.get(entrants);
+        }
+
+        function chooseCFinalPlan(entrants) {
+            if (entrants <= 3) return planCRoute(entrants, entrants);
+            const three = planCRoute(entrants, 3);
+            const four = planCRoute(entrants, 4);
+            return compareCPlans(three, four) < 0 ? three : four;
+        }
+
         function resetCResult(match) {
             match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
             match.winner = null;
@@ -1999,18 +2000,26 @@
                 return;
             }
             const entrants = assignedSeeds.filter(seed => isCEntrant(seed.player));
-            const byes = assignedSeeds.filter(seed => isByePlayer(seed.player));
-            const target = Math.min(cTarget(), entrants.length);
-            const matchCount = Math.max(Math.ceil(entrants.length / 2), target,
-                Math.min(entrants.length, Math.floor(assignedSeeds.length / 2)));
-            const contested = entrants.length - matchCount;
+            const plan = chooseCFinalPlan(entrants.length);
+            const firstPairs = plan.pairs[0] || 0;
             const first = [];
+            assignedSeeds = [...entrants];
+            let nextSeed = 1 + Math.max(0, ...entrants.map(seed => Number(seed.seedNum) || 0));
             for (let i = 0; i < entrants.length;) {
                 const a = entrants[i++];
-                const b = first.length < contested ? entrants[i++] : byes.shift();
-                first.push(makeCMatch(a.player, b?.player || makeCBye(`FIRST_${i}`), a.seedNum, b?.seedNum));
+                let b;
+                if (first.length < firstPairs) b = entrants[i++];
+                else {
+                    const direct = plan.pairs.length === 0;
+                    const player = makeCBye(`FIRST_${i}`);
+                    if (direct) player.name = '直接晉級';
+                    b = {player,seedNum:nextSeed++,isBye:true};
+                    if (!direct) assignedSeeds.push(b);
+                }
+                first.push(makeCMatch(a.player, b.player, a.seedNum, b.seedNum));
             }
-            bracketData = { fixedVersion: 1, target, stationCount: cStationCount, rounds: first.length ? [first] : [] };
+            bracketData = { fixedVersion: 1, target:plan.target, automaticFinals:true,
+                stationCount:cStationCount, rounds:first.length ? [first] : [] };
             const opening = first.filter(cPlayable);
             const stationSlots = shuffleCEntrants(opening.map((_, i) => i % cStationCount + 1));
             opening.forEach((match, i) => { match.station = stationSlots[i]; });
@@ -2018,7 +2027,8 @@
             selectCFinalFormat();
             saveAllToStorage();
             renderBracketTree();
-            showToast('抽籤完成，已排出全部淘汰賽輪次');
+            renderAssignedSeeds();
+            showToast(`抽籤完成 · 取 ${plan.target} 人 · 共 ${plan.byes} 個輪空`);
         }
 
         function cSourceLabel(previousRoundIndex, matchIndex) {
@@ -2038,9 +2048,9 @@
             const { rounds, target } = bracketData;
             if (!rounds.length) return;
             let sources = rounds.at(-1).flatMap((m, i) => isEmptyCMatch(m) ? [] : [i]);
-            while (sources.length > target && sources.length > 1) {
+            const route = sources.length > target && target > 0 ? planCRoute(sources.length, target).pairs : [];
+            for (const pairCount of route) {
                 const previousRound = rounds.length - 1;
-                const pairCount = Math.min(Math.floor(sources.length / 2), sources.length - target);
                 const next = [];
                 for (let i = 0; i < sources.length;) {
                     const source1 = sources[i++];
@@ -2176,11 +2186,13 @@
                 match.station = stations[i];
                 counts[i]++;
             }
-            for (const station of stations) {
-                if (games.some(({match, r}) => match.station === station &&
-                    (match.playing || (r > 0 && !match.winner)))) continue;
-                const next = games.find(({match, r}) => r > 0 && !match.winner && !match.station);
-                if (next) next.match.station = station;
+            const pendingCounts = stations.map(station => games.filter(({match,r}) =>
+                match.station === station && (match.playing || (r > 0 && !match.winner))).length);
+            for (const {match, r} of games) {
+                if (!r || match.winner || match.station) continue;
+                const stationIndex = pendingCounts.indexOf(Math.min(...pendingCounts));
+                match.station = stations[stationIndex];
+                pendingCounts[stationIndex]++;
             }
             for (const {match, r} of games) {
                 if (match.station && !match.stationSequence) {
@@ -2348,10 +2360,6 @@
 
             if (bracketData.stationCount && !m.winner && !m.playing) {
                 if (!m.station) { showToast('等待空台分配後即可開打'); return; }
-                if (cStationGames().some(({match}) => match.station === m.station && match.playing)) {
-                    showToast('此台比賽進行中，可等候或手動換台');
-                    return;
-                }
                 m.playing = true;
                 saveAllToStorage();
                 renderBracketTree();
@@ -2452,11 +2460,15 @@
 
         function selectCFinalFormat() {
             const count = bracketData.target ?? cTarget();
-            if (count >= 2 && count <= 4) document.getElementById('roundRobinTypeSelect').value = String(count);
+            const selector = document.getElementById('roundRobinTypeSelect');
+            selector.disabled = !!bracketData.automaticFinals;
+            if (count >= 2 && count <= 4) selector.value = String(count);
         }
 
         function generateRoundRobinFromC() {
-            const rrType = parseInt(document.getElementById('roundRobinTypeSelect').value) || 4;
+            const rrType = bracketData.automaticFinals ? bracketData.target
+                : parseInt(document.getElementById('roundRobinTypeSelect').value) || 4;
+            if (rrType < 2) { showToast('至少需要 2 人才能建立決賽'); return; }
             
             let qualified = [];
             if (bracketData.rounds && bracketData.rounds.length > 0) {

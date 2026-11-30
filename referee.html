@@ -198,7 +198,6 @@
         const group = games.filter(game => game.match.station === station);
         group.sort((a,b) => Number(!!b.match.playing)-Number(!!a.match.playing) ||
           Number(!!a.match.winner)-Number(!!b.match.winner) || a.r-b.r || a.match.stationSequence-b.match.stationSequence);
-        const inProgress = group.some(({match}) => match.playing);
         for (const {match, r, m} of group) {
           const row = element('article', '', 'match');
           const info = element('div');
@@ -212,7 +211,7 @@
           if (!match.winner) {
             const button = element('button', match.playing ? (owned ? '繼續計分' : '計分中') : '開打', 'primary');
             button.type = 'button';
-            button.disabled = busy || (match.playing ? !owned : inProgress);
+            button.disabled = busy || (match.playing && !owned);
             button.onclick = async () => {
               const selection = { epoch: bracket.refereeEpoch, round:r, match:m, p1:match.p1.id, p2:match.p2.id,
                 station, sequence:match.stationSequence };
