@@ -1050,7 +1050,7 @@
             const room = arenaCloud?.temporaryRoom;
             if (!room?.invite || room.expiresAt <= Date.now()) return '';
             const url = new URL('referee.html', location.href);
-            url.hash = 'invite=' + room.invite;
+            if (!room.server) url.hash = 'invite=' + room.invite;
             return url.href;
         }
 
@@ -1108,6 +1108,7 @@
             delete match.refereeUid;
             delete match.refereeScored;
             delete match.refereeRun;
+            delete match.refereeProgressAt;
         }
 
         function refereeMatchHasRecord(match, stage) {
@@ -1347,7 +1348,7 @@
 
         function publicArenaFinals(finals) {
             const {refereeOpen, refereeEpoch, ...published} = finals;
-            published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, refereeScored, refereeRun, ...match}) => match);
+            published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, refereeScored, refereeRun, refereeProgressAt, ...match}) => match);
             return published;
         }
 
@@ -1688,7 +1689,7 @@
         function publicArenaBracket(bracket) {
             const { refereeEpoch, ...publicBracket } = bracket;
             publicBracket.rounds = (bracket.rounds || []).map(round =>
-                round.map(({ refereeUid, refereeScored, refereeRun, ...match }) => match));
+                round.map(({ refereeUid, refereeScored, refereeRun, refereeProgressAt, ...match }) => match));
             return publicBracket;
         }
 

@@ -46,19 +46,19 @@ async function firebaseFetch(path, options = {}) {
     });
 }
 
-async function processCommand(room, id) {
+async function processCommand(room, id, payload) {
     for (let attempt = 0; attempt < 5; attempt++) {
         const read = await firebaseFetch('', {headers:{'X-Firebase-ETag':'true'}});
         const etag = read.headers.get('etag');
         if (!read.ok || !etag) throw new Error('Firebase read failed: ' + read.status);
-        const updated = applyCommand(await read.json(), room, id);
+        const updated = applyCommand(await read.json(), room, id, payload);
         if (!updated) return false;
         const write = await firebaseFetch('', {
             method:'PUT',
             headers:{'If-Match':etag,'Content-Type':'application/json'},
-            body:JSON.stringify(updated)
+            body:JSON.stringify(updated.data)
         });
-        if (write.ok) return true;
+        if (write.ok) return updated.reply;
         if (write.status !== 412) throw new Error('Firebase update failed: ' + write.status);
     }
     return false;
@@ -80,11 +80,11 @@ function decrypt(key, payload, context) {
     return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(12, -16)), decipher.final()]));
 }
 
-function applyCommand(data, room, id) {
+function applyCommand(data, room, id, payload) {
     const gate = data?.refereeServer;
     const channel = data?.refereeTemporary?.[room];
-    const pending = channel?.requests?.[id];
-    if (!gate || gate.room !== room || !(gate.expiresAt > Date.now()) ||
+    const pending = payload ?? channel?.requests?.[id];
+    if (!gate || !channel || gate.room !== room || !(gate.expiresAt > Date.now()) ||
         !/^[a-f0-9]{64}$/.test(gate.key) || typeof pending !== 'string' ||
         pending.length > 4096 || !data.tournament) return;
 
@@ -98,11 +98,14 @@ function applyCommand(data, room, id) {
         (request.stage !== 'D' && (!Number.isInteger(request.round) || request.round < 0))) return;
 
     const result = engine.apply(data, request, true);
-    delete channel.requests[id];
-    channel.replies ||= {};
-    channel.replies[id] = encrypt(key, result, 'reply:' + id);
+    const reply = encrypt(key, result, 'reply:' + id);
+    if (payload === undefined) {
+        delete channel.requests[id];
+        channel.replies ||= {};
+        channel.replies[id] = reply;
+    }
     if (result.ok) channel.state = encrypt(key, engine.project(gate.expiresAt), 'state');
-    return data;
+    return {data,reply};
 }
 
 module.exports = async (request, response) => {
@@ -119,13 +122,26 @@ module.exports = async (request, response) => {
         return response.status(200).json({ready:true});
     }
     if (request.method !== 'POST') return response.status(405).end();
-    const {room, id} = request.body || {};
+    const {room, id, payload, code} = request.body || {};
+    if (typeof code === 'string' && /^\d{6}$/.test(code)) {
+        try {
+            const result = await firebaseFetch('/refereeServer');
+            if (!result.ok) return response.status(503).end();
+            const gate = await result.json();
+            if (gate?.code !== code || !(gate.expiresAt > Date.now())) return response.status(403).end();
+            return response.status(200).json({invite:gate.invite});
+        } catch {
+            return response.status(503).end();
+        }
+    }
     if (typeof room !== 'string' || typeof id !== 'string' || !roomPattern.test(room) || !idPattern.test(id)) {
         return response.status(400).end();
     }
 
     try {
-        return response.status(await processCommand(room, id) ? 204 : 409).end();
+        const reply = await processCommand(room, id, payload);
+        if (!reply) return response.status(409).end();
+        return payload === undefined ? response.status(204).end() : response.status(200).json({reply});
     } catch {
         return response.status(503).end();
     }

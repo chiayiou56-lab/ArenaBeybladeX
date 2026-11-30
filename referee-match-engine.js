@@ -9,6 +9,7 @@ function arenaRefereeEngine(tournament) {
         delete match.refereeUid;
         delete match.refereeScored;
         delete match.refereeRun;
+        delete match.refereeProgressAt;
     }
 
     function refereeMatchHasRecord(match, stage) {
@@ -36,6 +37,9 @@ function arenaRefereeEngine(tournament) {
         if (!match[playingKey] || match.refereeUid !== request.uid || match.refereeRun !== request.run) {
             return {ok:false,message:'只有原本開打的裁判可以操作這場'};
         }
+        if (request.kind === 'touch' && request.at < (match.refereeProgressAt || 0)) {
+            return {ok:false,message:'已收到更新的比分'};
+        }
         if (request.progress && (request.kind === 'touch' || request.clear === false)) {
             const {score1, score2, fault1, fault2} = request.progress;
             if (![score1, score2].every(n => Number.isInteger(n) && n >= 0 && n <= 999) ||
@@ -46,6 +50,7 @@ function arenaRefereeEngine(tournament) {
         }
         if (request.kind === 'touch') {
             match.refereeScored = true;
+            match.refereeProgressAt = request.at;
             return {ok:true,message:''};
         }
         if (request.clear === true) setMatchProgress(match, stage, matchProgress({}, stage));
@@ -157,7 +162,7 @@ function arenaRefereeEngine(tournament) {
 
     function publicArenaFinals(finals) {
         const {refereeOpen, refereeEpoch, ...published} = finals;
-        published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, refereeScored, refereeRun, ...match}) => match);
+        published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, refereeScored, refereeRun, refereeProgressAt, ...match}) => match);
         return published;
     }
 
@@ -173,7 +178,7 @@ function arenaRefereeEngine(tournament) {
     function publicArenaBracket(bracket) {
         const { refereeEpoch, ...publicBracket } = bracket;
         publicBracket.rounds = (bracket.rounds || []).map(round =>
-            round.map(({ refereeUid, refereeScored, refereeRun, ...match }) => match));
+            round.map(({ refereeUid, refereeScored, refereeRun, refereeProgressAt, ...match }) => match));
         return publicBracket;
     }
 
