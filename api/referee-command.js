@@ -12,7 +12,7 @@ let cachedToken;
 async function firebaseToken() {
     const now = Math.floor(Date.now() / 1000);
     if (cachedToken?.expiresAt > now + 60) return cachedToken.value;
-    const secret = process.env.A7_FIREBASE_SERVICE_ACCOUNT;
+    const secret = process.env.A7_FIREBASE_SERVICE_ACCOUNT_V2;
     if (!secret) throw new Error('credential_missing');
     let credentials;
     try { credentials = JSON.parse(secret); } catch { throw new Error('credential_invalid_json'); }
