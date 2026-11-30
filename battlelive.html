@@ -92,7 +92,7 @@ h2 { margin: 0; font-size: clamp(19px, 2.45vw, 31px); font-weight: 850; letter-s
 .matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
 .match {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   border: 1px solid #a19e9d;
@@ -101,8 +101,12 @@ h2 { margin: 0; font-size: clamp(19px, 2.45vw, 31px); font-weight: 850; letter-s
   box-shadow: inset 0 1px #ffffff24, 0 5px 12px #0005;
   padding: 7px 9px;
 }
-.match-id, .score { font-variant-numeric: tabular-nums; }
-.match-id { color: #e0dddb; font-size: 11px; font-weight: 750; }
+.match-meta, .score { font-variant-numeric: tabular-nums; }
+.match-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; font-weight: 750; }
+.match-tag { padding: 1px 5px; border: 1px solid #777373; border-radius: 4px; color: #e5e1df; background: #3c3b3b; white-space: nowrap; }
+.match-tag[data-station="1"] { color: #f4de8e; border-color: currentColor; background: #423a24; }
+.match-tag[data-station="2"] { color: #f3b75c; border-color: currentColor; background: #462e1b; }
+.match-tag[data-station="3"] { color: #a9dcce; border-color: currentColor; background: #273d39; }
 .player { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 5px; border-left: 3px solid #a1393b; font-size: clamp(13px, 1.46vw, 18px); font-weight: 750; }
 .player + .player { border-top: 1px solid #ffffff26; }
 .player.win { border-left-color: #f75151; }
@@ -139,7 +143,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 2px 
   .panel { margin-bottom: 17px; }
   .round { gap: 10px; }
 }
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head><body><header><small>A7 Arena陀螺競技場</small><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽積分排行榜</p><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></header><main><div class="status"><b id="state" aria-live="polite">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel"><h2>C｜淘汰賽晉級樹</h2><p class="sub">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll" tabindex="0" role="region" aria-label="淘汰賽各輪次"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel"><h2>D｜決賽積分排行榜</h2><p class="sub">勝場 3 積分，依積分、勝場、得失分差、總得分排序</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head><body><header><small>A7 Arena陀螺競技場</small><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽積分排行榜</p><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></header><main><div class="status"><b id="state" aria-live="polite">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel"><h2>淘汰賽晉級樹</h2><p class="sub">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll" tabindex="0" role="region" aria-label="淘汰賽各輪次"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel"><h2>D｜決賽積分排行榜</h2><p class="sub">勝場 3 積分，依積分、勝場、得失分差、總得分排序</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
 (function(){
 const overlay=document.getElementById('qrOverlay'),box=document.getElementById('qrCode'),urlText=document.getElementById('qrUrl'),hint=document.getElementById('qrHint');
 const currentUrl=location.href.split('#')[0];
@@ -192,7 +196,15 @@ function renderBracket(data) {
     const nodes=(Array.isArray(round) ? round : []).map((match, mi) => {
       if (!match) return null;
       const box=el('div','match');
-      box.append(el('div','match-id',`C${ri+1}-${mi+1}`));
+      const meta=el('div','match-meta');
+      const station=Number(match.station);
+      const assigned=[1,2,3].includes(station);
+      const bye=[match.p1,match.p2].some(player=>String(player?.id ?? '').startsWith('BYE_'));
+      const venue=assigned ? `第 ${station} 台` : bye ? '輪空' : '待分台';
+      const venueTag=el('span','match-tag',`${venue}・第 ${mi+1} 場`);
+      if (assigned) venueTag.dataset.station=station;
+      meta.append(el('span','match-tag',`第 ${ri+1} 輪`),venueTag);
+      box.append(meta);
       const rows=el('div');
       for (const side of [1,2]) {
         const player=match['p'+side] || {};
