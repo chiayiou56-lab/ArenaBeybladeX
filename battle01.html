@@ -145,7 +145,7 @@
     <!-- Top Navigation Header -->
     <header class="arena-header border-b sticky top-0 z-40 px-4 py-3">
         <div class="max-w-7xl mx-auto flex flex-col gap-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center space-x-3">
                     <!-- 回到首頁按鈕 -->
                     <a href="index.html" class="flex items-center justify-center w-10 h-10 rounded-xl bg-bey-dark border border-bey-gold/40 text-bey-gold hover:bg-bey-gold hover:text-bey-dark transition-all shadow-md group" title="回到首頁">
@@ -170,6 +170,7 @@
                 <!-- Header Utilities -->
                 <div class="flex items-center space-x-2">
                     <button type="button" id="cloudToggle" onclick="toggleArenaCloud()" aria-label="雲端同步" aria-pressed="false" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">雲端：關</button>
+                    <button type="button" id="arenaGoogleLogin" onclick="toggleArenaHostLogin()" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">Google 登入</button>
                     <button aria-label="雲端設定" onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
                         <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">雲端設定</span>
                     </button>
@@ -720,6 +721,7 @@
                 arenaCloud = null;
             }
             isCloudConnected = false;
+            document.getElementById('arenaGoogleLogin').textContent = 'Google 登入';
             document.getElementById('arenaRefereeStatus').textContent = '裁判連線等候主控登入';
             updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
             if (!arenaCloudEnabled) return;
@@ -779,6 +781,7 @@
                 if (typeof app.auth === 'function') {
                     cloud.stopAuth = app.auth().onAuthStateChanged(user => {
                         if (arenaCloud !== cloud) return;
+                        document.getElementById('arenaGoogleLogin').textContent = user ? 'Google 登出' : 'Google 登入';
                         subscribeTournament();
                         connectArenaReferees(cloud, user);
                     });
@@ -790,6 +793,16 @@
                 isCloudConnected = false;
                 updateCloudStatusUI('error');
                 showToast('無法連線至 A7 Arena 雲端，請檢查 Firebase 設定');
+            }
+        }
+
+        async function toggleArenaHostLogin() {
+            if (!arenaCloud?.app.auth?.().currentUser) return signInArenaHost();
+            try {
+                await arenaCloud.app.auth().signOut();
+            } catch (error) {
+                console.error('Google 登出失敗', error);
+                showToast('Google 登出失敗，請稍後再試');
             }
         }
 
@@ -818,7 +831,7 @@
                 const role = (await access.once('value')).val();
                 if (arenaCloud !== cloud || cloud.app.auth().currentUser?.uid !== user.uid) return;
                 if (role !== 'host') {
-                    status.textContent = '此帳號未獲主控授權';
+                    status.textContent = '此帳號未獲主控授權 · 使用者 ID：' + user.uid;
                     return;
                 }
                 const epoch = makeRefereeEpoch();
