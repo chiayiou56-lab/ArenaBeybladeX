@@ -14,6 +14,7 @@
     <!-- Firebase App & Realtime Database SDK (v8 Compat) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 
     <script>
         tailwind.config = {
@@ -376,6 +377,11 @@
                     </div>
                 </div>
 
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
+                    <button type="button" onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
+                    <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">裁判連線等候主控登入</span>
+                </div>
                 <div class="bg-bey-dark/70 border border-bey-border rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3"><div class="font-bold text-sm text-bey-gold"><i class="fa-solid fa-right-left mr-2"></i>手動對調選手</div><button id="toggleTreeSwapBtn" onclick="toggleTreeSwapMode()" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">開啟對調模式</button></div>
                     <p id="treeSwapHint" class="text-xs text-neutral-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位。與輪空交換時，受影響的場次會重置比分。</p>
@@ -708,10 +714,13 @@
             const session = ++arenaCloudSession;
             if (arenaCloud) {
                 arenaCloud.tournament.off('value');
+                arenaCloud.stopAuth?.();
+                arenaCloud.requests?.off('child_added');
                 arenaCloud.app.delete().catch(err => console.error('關閉 Firebase 連線失敗:', err));
                 arenaCloud = null;
             }
             isCloudConnected = false;
+            document.getElementById('arenaRefereeStatus').textContent = '裁判連線等候主控登入';
             updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
             if (!arenaCloudEnabled) return;
             try {
@@ -719,8 +728,11 @@
                 const app = firebase.initializeApp(config, `a7-arena-${session}`);
                 const root = app.database().ref(arenaCloudPath);
                 const tournament = root.child('tournament');
-                arenaCloud = { app, root, tournament };
-                tournament.on('value', (snapshot) => {
+                const cloud = { app, root, tournament };
+                arenaCloud = cloud;
+                const subscribeTournament = () => {
+                    tournament.off('value');
+                    tournament.on('value', (snapshot) => {
                     if (session !== arenaCloudSession) return;
                     const cloudData = snapshot.val();
                     if (cloudData) {
@@ -761,14 +773,135 @@
                     console.error('Firebase 讀取失敗:', error);
                     isCloudConnected = false;
                     updateCloudStatusUI('error');
-                    showToast('無法讀取 A7 Arena 雲端資料，請檢查資料庫權限');
-                });
+                    showToast('無法讀取 A7 Arena 雲端資料，請檢查權限或使用主控登入');
+                    });
+                };
+                if (typeof app.auth === 'function') {
+                    cloud.stopAuth = app.auth().onAuthStateChanged(user => {
+                        if (arenaCloud !== cloud) return;
+                        subscribeTournament();
+                        connectArenaReferees(cloud, user);
+                    });
+                } else {
+                    subscribeTournament();
+                }
             } catch (e) {
                 console.error('Firebase 連線失敗:', e);
                 isCloudConnected = false;
                 updateCloudStatusUI('error');
                 showToast('無法連線至 A7 Arena 雲端，請檢查 Firebase 設定');
             }
+        }
+
+        async function signInArenaHost() {
+            if (!arenaCloud?.app.auth) {
+                showToast('請先開啟雲端同步');
+                return;
+            }
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await arenaCloud.app.auth().signInWithPopup(provider);
+            } catch (error) {
+                console.error('主控登入失敗', error);
+                showToast('主控登入失敗，請檢查登入設定');
+            }
+        }
+
+        async function connectArenaReferees(cloud, user) {
+            cloud.requests?.off('child_added');
+            const status = document.getElementById('arenaRefereeStatus');
+            status.textContent = user ? '正在確認主控權限' : '裁判連線等候主控登入';
+            if (!user) return;
+            try {
+                const access = cloud.app.database().ref(`a7ArenaAccess/${user.uid}`);
+                const role = (await access.once('value')).val();
+                if (arenaCloud !== cloud || cloud.app.auth().currentUser?.uid !== user.uid) return;
+                if (role !== 'host') {
+                    status.textContent = '此帳號未獲主控授權';
+                    return;
+                }
+                const epoch = makeRefereeEpoch();
+                const bracketRef = cloud.tournament.child('bracketData');
+                const savedBracket = (await bracketRef.once('value')).val();
+                if (savedBracket?.rounds?.length && !savedBracket.refereeEpoch) await bracketRef.transaction(
+                    current => current?.rounds?.length && !current.refereeEpoch
+                        ? { ...current, refereeEpoch: epoch } : undefined, undefined, false
+                );
+                if (arenaCloud !== cloud || cloud.app.auth().currentUser?.uid !== user.uid) return;
+                status.textContent = '裁判接收中，請保持主控頁開啟';
+                cloud.requests = cloud.root.child('refereeInbox');
+                cloud.queue = Promise.resolve();
+                cloud.requests.on('child_added', snapshot => {
+                    cloud.queue = cloud.queue.then(() => consumeArenaRefereeRequest(cloud, snapshot.key))
+                        .catch(error => console.error('裁判指令處理失敗', error));
+                }, error => {
+                    console.error('裁判連線失敗', error);
+                    status.textContent = '裁判指令讀取失敗，請檢查 Firebase 規則';
+                });
+            } catch (error) {
+                console.error('主控權限檢查失敗', error);
+                status.textContent = '無法確認主控權限';
+            }
+        }
+
+        async function consumeArenaRefereeRequest(cloud, requestId) {
+            if (arenaCloud !== cloud) return;
+            await cloud.root.transaction(data => {
+                const request = data?.refereeInbox?.[requestId];
+                if (!request || typeof request.uid !== 'string' || !/^[A-Za-z0-9_-]{20,128}$/.test(request.uid) ||
+                    request.uid === '__proto__') return;
+                const tournament = data.tournament;
+                const bracket = tournament?.bracketData;
+                const match = bracket?.rounds?.[request.round]?.[request.match];
+                let error = '';
+                const recent = Number.isFinite(request.at) && Math.abs(Date.now() - request.at) <= 90000;
+                const sameMatch = bracket?.refereeEpoch && bracket.refereeEpoch === request.epoch &&
+                    cPlayable(match) && match.p1.id === request.p1 && match.p2.id === request.p2 &&
+                    match.station === request.station && match.stationSequence === request.sequence;
+                if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
+                else if (request.kind === 'start') {
+                    const busy = bracket.rounds.some(round => round.some(other =>
+                        other !== match && other.station === match.station && other.playing));
+                    if (busy) error = '這台已有進行中的對戰';
+                    else if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
+                    else {
+                        match.playing = true;
+                        match.refereeUid = request.uid;
+                    }
+                } else if (request.kind === 'finish' && match.playing && match.refereeUid === request.uid &&
+                    [1, 2].includes(request.winner) &&
+                    [request.score1, request.score2].every(score => Number.isInteger(score) && score >= 0 && score <= 999)) {
+                    match.score1 = request.score1;
+                    match.score2 = request.score2;
+                    match.fault1 = match.fault2 = 0;
+                    match.winner = match[`p${request.winner}`];
+                    delete match.playing;
+                    delete match.refereeUid;
+                    const localBracket = bracketData;
+                    try {
+                        bracketData = bracket;
+                        propagateBracketWinners();
+                    } finally {
+                        bracketData = localBracket;
+                    }
+                } else {
+                    error = '請先由同一裁判開打，再送出有效比分與勝者';
+                }
+                if (!error) {
+                    data.public ||= {};
+                    if (tournament.publicSettings?.c === true) data.public.bracketData = publicArenaBracket(bracket);
+                    data.public.cOpen = tournament.publicSettings?.c === true;
+                }
+                data.refereeReceipts ||= {};
+                data.refereeReceipts[request.uid] ||= {};
+                for (const [id, receipt] of Object.entries(data.refereeReceipts[request.uid])) {
+                    if (Date.now() - receipt.at > 120000) delete data.refereeReceipts[request.uid][id];
+                }
+                data.refereeReceipts[request.uid][requestId] = { ok: !error, message: error || (request.kind === 'start' ? '已開打' : '已確認勝者並晉級'), at: Date.now() };
+                delete data.refereeInbox[requestId];
+                return data;
+            }, undefined, false);
         }
 
         function updateCloudStatusUI(state) {
@@ -861,6 +994,9 @@
         }
 
         function saveAllToStorage(pushToCloud = true) {
+            if (pushToCloud && bracketData.rounds?.length && !bracketData.refereeEpoch) {
+                bracketData.refereeEpoch = makeRefereeEpoch();
+            }
             const payload = {
                 players,
                 tournamentSize,
@@ -880,11 +1016,22 @@
 
             if (pushToCloud && isCloudConnected && arenaCloud) {
                 const publicPayload = { cOpen: publicSettings.c, dOpen: publicSettings.d,
-                    bracketData: publicSettings.c ? bracketData : null,
+                    bracketData: publicSettings.c ? publicArenaBracket(bracketData) : null,
                     top3Data: publicSettings.d ? top3Data : null };
                 arenaCloud.root.update({ tournament: payload, public: publicPayload })
                     .catch(err => { console.error('雲端同步失敗:', err); showToast('公開設定或資料同步失敗，請檢查連線與資料庫權限'); });
             }
+        }
+
+        function makeRefereeEpoch() {
+            return crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+        }
+
+        function publicArenaBracket(bracket) {
+            const { refereeEpoch, ...publicBracket } = bracket;
+            publicBracket.rounds = (bracket.rounds || []).map(round =>
+                round.map(({ refereeUid, ...match }) => match));
+            return publicBracket;
         }
 
         function loadAllFromStorage() {
@@ -1415,6 +1562,7 @@
             match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
             match.winner = null;
             delete match.playing;
+            delete match.refereeUid;
         }
 
         function makeCMatch(p1, p2, seed1 = '-', seed2 = '-') {
@@ -1871,6 +2019,7 @@
                 m.winner = m.p2;
             }
             delete m.playing;
+            delete m.refereeUid;
             closeMatchModal();
             showToast('已確認勝者並晉級！');
         }

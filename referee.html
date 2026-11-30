@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>A7 Arena｜裁判工具</title>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#171719;color:#f4f1ef}
+    *{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:auto;padding:16px}
+    header{background:linear-gradient(145deg,#39383b,#1d1d21);border-bottom:2px solid #cc4d47;padding:14px 0}
+    header>div{max-width:960px;margin:auto;padding:0 16px}h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:18px}h3{font-size:16px}
+    small,.muted{color:#c9c4c2}.toolbar,.controls,.heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .toolbar{margin:12px 0}.heading{justify-content:space-between}.station{margin:14px 0;padding:12px;border:1px solid #58565a;border-radius:10px;background:#222225}
+    .match{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #454448;overflow-wrap:anywhere}
+    .station h2{margin-bottom:8px}.label{font-size:13px;color:#ffe194;font-weight:750}
+    button{min-height:44px;padding:8px 13px;font:inherit;font-weight:700;color:#fff;background:#363539;border:1px solid #706d70;border-radius:7px;cursor:pointer}
+    button.primary{background:#8b2525;border-color:#be625b}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #ffe194;outline-offset:2px}
+    dialog{width:min(540px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid #7c7778;border-radius:12px;background:#262629;color:inherit;padding:14px}
+    dialog::backdrop{background:#000b}.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .side{min-width:0;padding:8px;background:#18181a;border:1px solid #555258;border-radius:8px;overflow-wrap:anywhere}.side .controls{gap:4px}
+    .score{font-size:36px;font-weight:900;line-height:1.2;color:#ffe194;font-variant-numeric:tabular-nums}.fault{font-size:13px;margin-bottom:6px}
+    #qrCode{width:fit-content;max-width:100%;margin:12px auto;padding:10px;background:#fff}#qrCode:empty{display:none}#qrCode img,#qrCode canvas{max-width:100%;height:auto}
+    #shareUrl{overflow-wrap:anywhere;margin:8px 0;color:#eee}#status,#scoreStatus,#shareStatus{min-height:1.5em}
+    @media(max-width:360px){button{padding-inline:8px}.side{padding:5px}}
+  </style>
+</head>
+<body>
+  <header><div><small>A7 Arena 陀螺競技場</small><h1>裁判工具</h1></div></header>
+  <main>
+    <div class="toolbar">
+      <button id="login" class="primary" type="button">Google 登入</button>
+      <button id="logout" type="button" hidden>登出</button>
+      <button id="share" type="button">QR Code／分享網址</button>
+    </div>
+    <p id="status" role="status" class="muted">請用已獲授權的 Google 帳號登入。</p>
+    <div id="schedule"></div>
+  </main>
+  <dialog id="scoreDialog" aria-labelledby="scoreTitle">
+    <div class="heading"><h2 id="scoreTitle">對戰計分</h2><button id="closeScore" type="button">關閉</button></div>
+    <div id="sides" class="sides"></div>
+    <p id="scoreStatus" role="status" class="muted"></p>
+  </dialog>
+  <dialog id="shareDialog" aria-labelledby="shareTitle">
+    <div class="heading"><h2 id="shareTitle">分享裁判工具</h2><button id="closeShare" type="button">關閉</button></div>
+    <div id="qrCode" aria-label="裁判工具網址 QR Code"></div>
+    <p id="shareUrl"></p>
+    <div class="controls"><button id="copy" type="button">複製網址</button><button id="nativeShare" type="button" hidden>分享</button></div>
+    <p id="shareStatus" role="status" class="muted"></p>
+  </dialog>
+  <script>
+    const config = {
+      apiKey: 'AIzaSyC--ACJtcLYPDukAiUFb5Ew1KLacynti7g',
+      authDomain: 'fir-config-276df.firebaseapp.com',
+      projectId: 'fir-config-276df',
+      databaseURL: 'https://fir-config-276df-default-rtdb.asia-southeast1.firebasedatabase.app',
+      appId: '1:668262487593:web:4469c185f7c625cde12e38'
+    };
+    const $ = id => document.getElementById(id);
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+    let auth, db, root, user, scheduleRef, bracket, active, busy = false;
+    let authRevision = 0;
+    function installAuth() {
+      const app = firebase.initializeApp(config, 'a7-arena-referee');
+      auth = app.auth();
+      db = app.database();
+      root = db.ref('a7Arena');
+      auth.onAuthStateChanged(async account => {
+        const revision = ++authRevision;
+        scheduleRef?.off('value');
+        scheduleRef = null;
+        user = bracket = active = null;
+        if ($('scoreDialog').open) $('scoreDialog').close();
+        $('schedule').replaceChildren();
+        $('login').hidden = !!account;
+        $('logout').hidden = !account;
+        if (!account) {
+          $('status').textContent = '請用已獲授權的 Google 帳號登入。';
+          return;
+        }
+        $('status').textContent = '正在確認裁判權限…';
+        try {
+          const role = (await db.ref('a7ArenaAccess/' + account.uid).once('value')).val();
+          if (revision !== authRevision) return;
+          if (!['referee', 'host'].includes(role)) {
+            $('status').textContent = '此帳號尚未獲授權。請把這個使用者 ID 提供給主控：' + account.uid;
+            return;
+          }
+          user = account;
+          scheduleRef = root.child('tournament/bracketData');
+          scheduleRef.on('value', snapshot => {
+            if (revision !== authRevision) return;
+            bracket = snapshot.val();
+            $('status').textContent = bracket?.refereeEpoch
+              ? '全部台 · 請選擇要執裁的對戰' : '等候主控開啟裁判連線或產生賽程';
+            renderSchedule();
+          }, () => { $('status').textContent = '無法讀取裁判賽程，請通知主控檢查權限。'; });
+        } catch {
+          if (revision === authRevision) $('status').textContent = '無法確認裁判權限，請通知主控。';
+        }
+      });
+    }
+    const matchLabel = (round, match) => `第 ${round+1} 輪・第 ${match.station} 台・第 ${match.stationSequence} 場`;
+    function renderSchedule() {
+      const target = $('schedule');
+      target.replaceChildren();
+      if (!bracket?.refereeEpoch) return;
+      const games = (bracket.rounds || []).flatMap((round, r) => (round || []).flatMap((match, m) =>
+        match?.station && match.stationSequence ? [{match, r, m}] : []));
+      for (let station = 1; station <= (bracket.stationCount || 0); station++) {
+        const area = element('section', '', 'station');
+        area.append(element('h2', ['第一台','第二台','第三台'][station-1]));
+        const group = games.filter(game => game.match.station === station);
+        group.sort((a,b) => Number(!!b.match.playing)-Number(!!a.match.playing) ||
+          Number(!!a.match.winner)-Number(!!b.match.winner) || a.r-b.r || a.match.stationSequence-b.match.stationSequence);
+        const inProgress = group.some(({match}) => match.playing);
+        for (const {match, r, m} of group) {
+          const row = element('article', '', 'match');
+          const info = element('div');
+          info.append(element('p', matchLabel(r, match), 'label'));
+          info.append(element('p', `${match.p1.name} ${match.score1 || 0}：${match.score2 || 0} ${match.p2.name}`));
+          const owned = match.refereeUid === user?.uid;
+          info.append(element('small', match.winner ? `勝者：${match.winner.name}` : match.playing ? '比賽中' : '待開打'));
+          row.append(info);
+          if (!match.winner) {
+            const button = element('button', match.playing ? (owned ? '繼續計分' : '計分中') : '開打', 'primary');
+            button.type = 'button';
+            button.disabled = busy || (match.playing ? !owned : inProgress);
+            button.onclick = async () => {
+              const selection = { epoch: bracket.refereeEpoch, round:r, match:m, p1:match.p1.id, p2:match.p2.id,
+                station, sequence:match.stationSequence };
+              if (!match.playing && !await submit(selection, 'start')) return;
+              if (!user) return;
+              active = { selection, players:[match.p1.name,match.p2.name], scores:[match.score1 || 0,match.score2 || 0], faults:[0,0] };
+              $('scoreTitle').textContent = matchLabel(r, match);
+              $('scoreStatus').textContent = '';
+              renderScores();
+              $('scoreDialog').showModal();
+            };
+            row.append(button);
+          }
+          area.append(row);
+        }
+        if (!group.length) area.append(element('p','目前沒有已分台的場次','muted'));
+        target.append(area);
+      }
+    }
+    async function submit(selection, kind, scores = [0,0], winner = 0) {
+      if (busy || !user) return false;
+      const target = kind === 'start' ? $('status') : $('scoreStatus');
+      busy = true;
+      renderSchedule();
+      renderScores();
+      target.textContent = '等待主控接收…';
+      const uid = user.uid;
+      const entry = root.child('refereeInbox').push();
+      const receipt = root.child(`refereeReceipts/${uid}/${entry.key}`);
+      let timeout, listener;
+      try {
+        const answer = await Promise.race([
+          new Promise((resolve, reject) => {
+            listener = receipt.on('value', snapshot => {
+              const response = snapshot.val();
+              if (response) resolve(response);
+            }, reject);
+            entry.set({ ...selection, kind, uid, winner, score1:scores[0], score2:scores[1],
+              at:firebase.database.ServerValue.TIMESTAMP }).catch(reject);
+          }),
+          new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('timeout')), 15000); })
+        ]);
+        target.textContent = answer.message;
+        return answer.ok === true;
+      } catch (error) {
+        target.textContent = error.message === 'timeout' ? '主控尚未回覆，請先確認賽程狀態。原指令仍可能稍後處理。' : '送出失敗，請確認裁判授權及網路連線。';
+        return false;
+      } finally {
+        clearTimeout(timeout);
+        if (listener) receipt.off('value', listener);
+        busy = false;
+        renderSchedule();
+        renderScores();
+      }
+    }
+    function renderScores() {
+      if (!active) return;
+      const sides = $('sides');
+      sides.replaceChildren();
+      for (const side of [0,1]) {
+        const panel = element('section','','side');
+        panel.append(element('h3',active.players[side]), element('p',String(active.scores[side]),'score'),
+          element('p',`失誤 ${active.faults[side]}／2`,'fault'));
+        const controls = element('div','','controls');
+        const control = (label, action, primary) => {
+          const button = element('button', label, primary ? 'primary' : '');
+          button.type = 'button';
+          button.disabled = busy;
+          button.onclick = action;
+          controls.append(button);
+        };
+        for (const value of [1,2,3,-1]) control((value > 0 ? '+' : '') + value, () => {
+          active.scores[side] = Math.min(999, Math.max(0,active.scores[side]+value));
+          if (value > 0) active.faults = [0,0];
+          renderScores();
+        });
+        control('記失誤', () => {
+          if (++active.faults[side] === 2) {
+            active.scores[1-side] = Math.min(999,active.scores[1-side]+1);
+            active.faults = [0,0];
+          }
+          renderScores();
+        });
+        control('確認此方獲勝', async () => {
+          if (!confirm(`確認由 ${active.players[side]} 獲勝？結果會立即晉級。`)) return;
+          if (await submit(active.selection,'finish',active.scores,side+1) && $('scoreDialog').open) {
+            $('scoreDialog').close();
+            active = null;
+            $('status').textContent = '已確認勝者並晉級';
+          }
+        }, true);
+        panel.append(controls);
+        sides.append(panel);
+      }
+    }
+    $('login').onclick = async () => {
+      try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+      catch { $('status').textContent = 'Google 登入失敗，請確認瀏覽器允許彈出視窗及網站已獲授權。'; }
+    };
+    $('logout').onclick = () => auth.signOut();
+    $('closeScore').onclick = () => $('scoreDialog').close();
+    const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
+    $('share').onclick = () => {
+      const url = location.protocol === 'file:' ? 'https://arena-beybladex.vercel.app/referee.html' : shareURL.href;
+      $('shareUrl').textContent = url;
+      $('shareStatus').textContent = '';
+      $('qrCode').replaceChildren();
+      if (typeof QRCode === 'function') new QRCode($('qrCode'), { text:url, width:220, height:220 });
+      else $('shareStatus').textContent = 'QR Code 暫時無法載入，可直接複製網址。';
+      $('shareDialog').showModal();
+    };
+    $('closeShare').onclick = () => $('shareDialog').close();
+    $('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText($('shareUrl').textContent);$('shareStatus').textContent = '已複製網址'; }
+      catch { $('shareStatus').textContent = '請長按上方網址複製。'; }
+    };
+    if (navigator.share) {
+      $('nativeShare').hidden = false;
+      $('nativeShare').onclick = () => navigator.share({ title:'A7 Arena 裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
+    }
+    try { installAuth(); }
+    catch { $('status').textContent = '雲端套件未載入，請檢查連線並重新整理。';$('login').disabled = true; }
+  </script>
+</body>
+</html>
