@@ -26,6 +26,7 @@
     .round-tag[data-tone="5"]{--round-bg:#284044;--round-border:#6e9da3;--round-text:#c5f0f4}
     input{min-height:44px;padding:7px 10px;background:#18181a;color:#fff;border:1px solid #706d70;border-radius:7px;font:inherit;max-width:100%}
     button{min-height:44px;padding:8px 13px;font:inherit;font-weight:700;color:#fff;background:#363539;border:1px solid #706d70;border-radius:7px;cursor:pointer}
+    #refereeStages [aria-pressed="true"]{background:#8b2525;border-color:#be625b}
     button.primary{background:#8b2525;border-color:#be625b}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #ffe194;outline-offset:2px}
     dialog{width:min(540px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid #7c7778;border-radius:12px;background:#262629;color:inherit;padding:14px}
     dialog::backdrop{background:#000b}.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -49,6 +50,10 @@
       <button id="join" class="primary" type="submit">進入裁判台</button>
     </form>
     <p id="status" role="status" class="muted">請開啟主控分享的專用邀請，再輸入 6 位數字。</p>
+    <nav id="refereeStages" class="toolbar" aria-label="裁判賽程" hidden>
+      <button id="refereeC" type="button" aria-pressed="true">淘汰賽 C</button>
+      <button id="refereeD" type="button" aria-pressed="false">決賽 D</button>
+    </nav>
     <div id="schedule"></div>
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
@@ -79,12 +84,14 @@
       if (className) node.className = className;
       return node;
     }
-    let root, room, user, bracket, active, busy = false;
+    let root, room, user, bracket, finals, active, busy = false;
+    let stage = "C";
     let expiryTimer;
     function clearRefereeSession(message) {
       clearTimeout(expiryTimer);
       room?.ref.child('state').off('value');
-      room = user = bracket = active = null;
+      room = user = bracket = finals = active = null;
+      $('refereeStages').hidden = true;
       if ($('scoreDialog').open) $('scoreDialog').close();
       $('schedule').replaceChildren();
       $('codeForm').hidden = false;
@@ -129,6 +136,7 @@
         $('refereeCode').value = '';
         $('codeForm').hidden = true;
         $('logout').hidden = false;
+        $('refereeStages').hidden = false;
         expiryTimer = setTimeout(() => clearRefereeSession('裁判碼已到期，請向主控索取新邀請及裁判碼。'), session.expiresAt - Date.now());
         let version = 0;
         state.on('value', async snapshot => {
@@ -138,8 +146,17 @@
             if (room !== relay || current !== version) return;
             if (data.expiresAt <= Date.now()) throw new Error('expired');
             bracket = data.bracket;
-            $('status').textContent = bracket?.refereeEpoch
-              ? '全部台 · 請選擇要執裁的對戰' : '等候主控產生賽程';
+            finals = data.finals;
+            if (active?.selection.stage === 'D' && !busy) {
+              const selection = active.selection;
+              const match = finals?.matches?.[selection.match];
+              if (finals?.epoch !== selection.epoch || match?.p1?.id !== selection.p1 ||
+                  match?.p2?.id !== selection.p2 || match?.refereeUid !== user.uid) {
+                if ($('scoreDialog').open) $('scoreDialog').close();
+                active = null;
+              }
+            }
+            $('status').textContent = '請選擇要執裁的對戰';
             renderSchedule();
           } catch {
             if (room === relay && current === version) clearRefereeSession('裁判碼已停用或主控已離線，請向主控確認。');
@@ -159,7 +176,12 @@
     function renderSchedule() {
       const target = $('schedule');
       target.replaceChildren();
-      if (!bracket?.refereeEpoch) return;
+      if (!user) return;
+      if (stage === 'D') return renderFinalsSchedule(target);
+      if (!bracket?.refereeEpoch) {
+        target.append(element('p','等候主控產生淘汰賽賽程','muted'));
+        return;
+      }
       const games = (bracket.rounds || []).flatMap((round, r) => (round || []).flatMap((match, m) =>
         match?.station && match.stationSequence ? [{match, r, m}] : []));
       for (let station = 1; station <= (bracket.stationCount || 0); station++) {
@@ -202,6 +224,59 @@
         target.append(area);
       }
     }
+    function selectRefereeStage(next) {
+      stage = next;
+      for (const key of ['C','D']) $('referee'+key).setAttribute('aria-pressed', String(key === stage));
+      renderSchedule();
+    }
+
+    function renderFinalsMatchLabel(target, match) {
+      const tag = element('span', match.title, 'round-tag');
+      tag.dataset.tone = '2';
+      target.replaceChildren(tag, element('span', match.station ? `第 ${match.station} 台` : '不分台'));
+    }
+
+    function renderFinalsSchedule(target) {
+      if (!finals?.epoch) {
+        target.append(element('p','主控尚未開放決賽裁判計分','muted'));
+        return;
+      }
+      const area = element('section','','station');
+      area.append(element('h2','決賽場次'));
+      for (const [index, match] of finals.matches.entries()) {
+        const row = element('article','','match');
+        const info = element('div');
+        const label = element('p','','label');
+        renderFinalsMatchLabel(label, match);
+        const ready = match.p1 && match.p2;
+        info.append(label, element('p', ready
+          ? `${match.p1.name} ${match.score1 || 0}：${match.score2 || 0} ${match.p2.name}`
+          : '等待準決賽結果'));
+        const won = match.winnerId != null ? [match.p1,match.p2].find(p=>p?.id === match.winnerId) : null;
+        info.append(element('small', won ? `勝者：${won.name}` : match.playing ? '比賽中' : ready ? '待開打' : '尚未就位'));
+        row.append(info);
+        if (ready && match.winnerId == null) {
+          const owned = match.refereeUid === user.uid;
+          const button = element('button', match.playing ? (owned ? '繼續計分' : '計分中') : '開打', 'primary');
+          button.type = 'button';
+          button.disabled = busy || (match.playing && !owned);
+          button.onclick = async () => {
+            const selection = {stage:'D', epoch:finals.epoch, match:index, p1:match.p1.id, p2:match.p2.id, station:match.station};
+            if (!match.playing && !await submit(selection,'start')) return;
+            if (!user || finals?.epoch !== selection.epoch) return;
+            active = {selection,players:[match.p1.name,match.p2.name],scores:[match.score1 || 0,match.score2 || 0],faults:[0,0]};
+            renderFinalsMatchLabel($('scoreTitle'),match);
+            $('scoreStatus').textContent = '';
+            renderScores();
+            $('scoreDialog').showModal();
+          };
+          row.append(button);
+        }
+        area.append(row);
+      }
+      target.append(area);
+    }
+
     async function submit(selection, kind, scores = [0,0], winner = 0) {
       if (busy || !user) return false;
       const target = kind === 'start' ? $('status') : $('scoreStatus');
@@ -269,17 +344,20 @@
           renderScores();
         });
         control('確認此方獲勝', async () => {
-          if (!confirm(`確認由 ${active.players[side]} 獲勝？結果會立即晉級。`)) return;
+          const finalsMatch = active.selection.stage === 'D';
+          if (!confirm(`確認由 ${active.players[side]} 獲勝？${finalsMatch ? '決賽結果會立即更新。' : '結果會立即晉級。'}`)) return;
           if (await submit(active.selection,'finish',active.scores,side+1) && $('scoreDialog').open) {
             $('scoreDialog').close();
             active = null;
-            $('status').textContent = '已確認勝者並晉級';
+            $('status').textContent = finalsMatch ? '決賽結果已確認' : '已確認勝者並晉級';
           }
         }, true);
         panel.append(controls);
         sides.append(panel);
       }
     }
+    $('refereeC').onclick = () => selectRefereeStage('C');
+    $('refereeD').onclick = () => selectRefereeStage('D');
     $('codeForm').onsubmit = joinReferee;
     $('logout').onclick = () => clearRefereeSession('已離開裁判台。');
     $('closeScore').onclick = () => $('scoreDialog').close();
