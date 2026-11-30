@@ -12,8 +12,11 @@ let cachedToken;
 async function firebaseToken() {
     const now = Math.floor(Date.now() / 1000);
     if (cachedToken?.expiresAt > now + 60) return cachedToken.value;
-    const credentials = JSON.parse(process.env.A7_FIREBASE_SERVICE_ACCOUNT || 'null');
-    if (credentials?.project_id !== 'fir-config-276df') throw new Error('Firebase is not configured');
+    const secret = process.env.A7_FIREBASE_SERVICE_ACCOUNT;
+    if (!secret) throw new Error('credential_missing');
+    let credentials;
+    try { credentials = JSON.parse(secret); } catch { throw new Error('credential_invalid_json'); }
+    if (credentials?.project_id !== 'fir-config-276df') throw new Error('credential_wrong_project');
     const tokenURL = 'https://oauth2.googleapis.com/token';
     const jsonPart = data => Buffer.from(JSON.stringify(data)).toString('base64url');
     const unsigned = jsonPart({alg:'RS256',typ:'JWT'}) + '.' + jsonPart({
@@ -108,8 +111,10 @@ module.exports = async (request, response) => {
         try {
             const check = await firebaseFetch('/refereeServer');
             if (!check.ok) throw new Error('Firebase read failed: ' + check.status);
-        } catch {
-            return response.status(503).json({ready:false});
+        } catch (error) {
+            const detail = /^(credential_(missing|invalid_json|wrong_project)|Firebase (OAuth rejected|read failed): \d{3})$/.test(error.message)
+                ? error.message : 'connection_failed';
+            return response.status(503).json({ready:false,detail});
         }
         return response.status(200).json({ready:true});
     }
