@@ -10,13 +10,14 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#171719;color:#f4f1ef}
-    *{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:auto;padding:16px}
+    [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:auto;padding:16px}
     header{background:linear-gradient(145deg,#39383b,#1d1d21);border-bottom:2px solid #cc4d47;padding:14px 0}
     header>div{max-width:960px;margin:auto;padding:0 16px}h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:18px}h3{font-size:16px}
     small,.muted{color:#c9c4c2}.toolbar,.controls,.heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
     .toolbar{margin:12px 0}.heading{justify-content:space-between}.station{margin:14px 0;padding:12px;border:1px solid #58565a;border-radius:10px;background:#222225}
     .match{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #454448;overflow-wrap:anywhere}
     .station h2{margin-bottom:8px}.label{font-size:13px;color:#ffe194;font-weight:750}
+    input{min-height:44px;padding:7px 10px;background:#18181a;color:#fff;border:1px solid #706d70;border-radius:7px;font:inherit;max-width:100%}
     button{min-height:44px;padding:8px 13px;font:inherit;font-weight:700;color:#fff;background:#363539;border:1px solid #706d70;border-radius:7px;cursor:pointer}
     button.primary{background:#8b2525;border-color:#be625b}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #ffe194;outline-offset:2px}
     dialog{width:min(540px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid #7c7778;border-radius:12px;background:#262629;color:inherit;padding:14px}
@@ -32,11 +33,15 @@
   <header><div><small>A7 Arena 陀螺競技場</small><h1>裁判工具</h1></div></header>
   <main>
     <div class="toolbar">
-      <button id="login" class="primary" type="button">Google 登入</button>
-      <button id="logout" type="button" hidden>登出</button>
+      <button id="logout" type="button" hidden>離開裁判台</button>
       <button id="share" type="button">QR Code／分享網址</button>
     </div>
-    <p id="status" role="status" class="muted">請用已獲授權的 Google 帳號登入。</p>
+    <form id="codeForm" class="toolbar">
+      <label for="refereeCode">當天裁判碼</label>
+      <input id="refereeCode" type="text" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required>
+      <button id="join" class="primary" type="submit">進入裁判台</button>
+    </form>
+    <p id="status" role="status" class="muted">請向主控索取當天裁判碼。</p>
     <div id="schedule"></div>
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
@@ -66,47 +71,72 @@
       if (className) node.className = className;
       return node;
     }
-    let auth, db, root, user, scheduleRef, bracket, active, busy = false;
-    let authRevision = 0;
+    let auth, root, user, scheduleRef, bracket, active, busy = false;
+    let gate, grantRevision, expiryTimer;
+    function clearRefereeSession(message) {
+      clearTimeout(expiryTimer);
+      scheduleRef?.off('value');
+      scheduleRef = user = bracket = active = grantRevision = null;
+      if ($('scoreDialog').open) $('scoreDialog').close();
+      $('schedule').replaceChildren();
+      $('codeForm').hidden = false;
+      $('logout').hidden = true;
+      $('status').textContent = message;
+    }
     function installAuth() {
       const app = firebase.initializeApp(config, 'a7-arena-referee');
       auth = app.auth();
-      db = app.database();
-      root = db.ref('a7Arena');
-      auth.onAuthStateChanged(async account => {
-        const revision = ++authRevision;
-        scheduleRef?.off('value');
-        scheduleRef = null;
-        user = bracket = active = null;
-        if ($('scoreDialog').open) $('scoreDialog').close();
-        $('schedule').replaceChildren();
-        $('login').hidden = !!account;
-        $('logout').hidden = !account;
-        if (!account) {
-          $('status').textContent = '請用已獲授權的 Google 帳號登入。';
+      root = app.database().ref('a7Arena');
+      root.child('refereeAccess').on('value', snapshot => {
+        gate = snapshot.val();
+        if (user && (gate?.revision !== grantRevision || gate.expiresAt <= Date.now())) {
+          clearRefereeSession('裁判碼已停用或換發，請重新輸入。');
+        }
+      }, () => clearRefereeSession('無法讀取裁判設定，請通知主控。'));
+    }
+    async function joinReferee(event) {
+      event.preventDefault();
+      const code = $('refereeCode').value.toUpperCase().replace(/[\s-]/g,'');
+      if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) {
+        $('status').textContent = '請輸入主控提供的 12 碼裁判碼。';
+        return;
+      }
+      $('join').disabled = true;
+      $('status').textContent = '正在驗證裁判碼…';
+      try {
+        const account = auth.currentUser?.isAnonymous ? auth.currentUser : (await auth.signInAnonymously()).user;
+        const info = (await root.child('refereeAccess').once('value')).val();
+        if (!info?.revision || info.expiresAt <= Date.now()) {
+          clearRefereeSession('目前沒有有效裁判碼，請通知主控開啟。');
           return;
         }
-        $('status').textContent = '正在確認裁判權限…';
-        try {
-          const role = (await db.ref('a7ArenaAccess/' + account.uid).once('value')).val();
-          if (revision !== authRevision) return;
-          if (!['referee', 'host'].includes(role)) {
-            $('status').textContent = '此帳號尚未獲授權。請把這個使用者 ID 提供給主控：' + account.uid;
-            return;
-          }
-          user = account;
-          scheduleRef = root.child('tournament/bracketData');
-          scheduleRef.on('value', snapshot => {
-            if (revision !== authRevision) return;
-            bracket = snapshot.val();
-            $('status').textContent = bracket?.refereeEpoch
-              ? '全部台 · 請選擇要執裁的對戰' : '等候主控開啟裁判連線或產生賽程';
-            renderSchedule();
-          }, () => { $('status').textContent = '無法讀取裁判賽程，請通知主控檢查權限。'; });
-        } catch {
-          if (revision === authRevision) $('status').textContent = '無法確認裁判權限，請通知主控。';
+        await root.child('refereeGrants/' + account.uid).set(code);
+        const latest = (await root.child('refereeAccess').once('value')).val();
+        if (latest?.revision !== info.revision || latest.expiresAt <= Date.now()) {
+          clearRefereeSession('裁判碼剛換發或已停用，請重新輸入。');
+          return;
         }
-      });
+        user = account;
+        grantRevision = info.revision;
+        expiryTimer = setTimeout(() => clearRefereeSession('當天裁判碼已到期。'), info.expiresAt - Date.now());
+        $('refereeCode').value = '';
+        $('codeForm').hidden = true;
+        $('logout').hidden = false;
+        scheduleRef = root.child('tournament/bracketData');
+        scheduleRef.on('value', snapshot => {
+          if (!user || grantRevision !== info.revision) return;
+          bracket = snapshot.val();
+          $('status').textContent = bracket?.refereeEpoch
+            ? '全部台 · 請選擇要執裁的對戰' : '等候主控產生賽程';
+          renderSchedule();
+        }, () => clearRefereeSession('裁判碼無法讀取賽程，請確認裁判碼和資料庫權限。'));
+      } catch (error) {
+        const message = error.code === 'auth/operation-not-allowed'
+          ? '裁判碼功能尚未啟用，請通知主控。' : '裁判碼錯誤、已失效或連線失敗。';
+        clearRefereeSession(message);
+      } finally {
+        $('join').disabled = false;
+      }
     }
     const matchLabel = (round, match) => `第 ${round+1} 輪・第 ${match.station} 台・第 ${match.stationSequence} 場`;
     function renderSchedule() {
@@ -171,7 +201,7 @@
               const response = snapshot.val();
               if (response) resolve(response);
             }, reject);
-            entry.set({ ...selection, kind, uid, winner, score1:scores[0], score2:scores[1],
+            entry.set({ ...selection, kind, uid, gateRevision:grantRevision, winner, score1:scores[0], score2:scores[1],
               at:firebase.database.ServerValue.TIMESTAMP }).catch(reject);
           }),
           new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('timeout')), 15000); })
@@ -229,11 +259,11 @@
         sides.append(panel);
       }
     }
-    $('login').onclick = async () => {
-      try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
-      catch { $('status').textContent = 'Google 登入失敗，請確認瀏覽器允許彈出視窗及網站已獲授權。'; }
+    $('codeForm').onsubmit = joinReferee;
+    $('logout').onclick = async () => {
+      clearRefereeSession('已離開裁判台。');
+      try { await auth.signOut(); } catch (error) { console.error('關閉裁判連線失敗', error); }
     };
-    $('logout').onclick = () => auth.signOut();
     $('closeScore').onclick = () => $('scoreDialog').close();
     const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
     $('share').onclick = () => {
@@ -255,7 +285,7 @@
       $('nativeShare').onclick = () => navigator.share({ title:'A7 Arena 裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
     }
     try { installAuth(); }
-    catch { $('status').textContent = '雲端套件未載入，請檢查連線並重新整理。';$('login').disabled = true; }
+    catch { $('status').textContent = '雲端套件未載入，請檢查連線並重新整理。';$('join').disabled = true; }
   </script>
 </body>
 </html>

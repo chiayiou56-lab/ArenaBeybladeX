@@ -383,6 +383,11 @@
                     <button type="button" onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
                     <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">裁判連線等候主控登入</span>
                 </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生當天裁判碼</button>
+                    <button type="button" id="revokeRefereeCode" disabled onclick="setArenaRefereeCode(false)" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">停用裁判碼</button>
+                    <span id="arenaRefereeCode" class="text-sm text-bey-gold" aria-live="polite"></span>
+                </div>
                 <div class="bg-bey-dark/70 border border-bey-border rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3"><div class="font-bold text-sm text-bey-gold"><i class="fa-solid fa-right-left mr-2"></i>手動對調選手</div><button id="toggleTreeSwapBtn" onclick="toggleTreeSwapMode()" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">開啟對調模式</button></div>
                     <p id="treeSwapHint" class="text-xs text-neutral-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位。與輪空交換時，受影響的場次會重置比分。</p>
@@ -717,12 +722,14 @@
                 arenaCloud.tournament.off('value');
                 arenaCloud.stopAuth?.();
                 arenaCloud.requests?.off('child_added');
+                arenaCloud.gate?.off('value');
                 arenaCloud.app.delete().catch(err => console.error('關閉 Firebase 連線失敗:', err));
                 arenaCloud = null;
             }
             isCloudConnected = false;
             document.getElementById('arenaGoogleLogin').textContent = 'Google 登入';
             document.getElementById('arenaRefereeStatus').textContent = '裁判連線等候主控登入';
+            renderArenaRefereeCode(null, false);
             updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
             if (!arenaCloudEnabled) return;
             try {
@@ -823,6 +830,9 @@
 
         async function connectArenaReferees(cloud, user) {
             cloud.requests?.off('child_added');
+            cloud.gate?.off('value');
+            cloud.refereeReady = false;
+            renderArenaRefereeCode(null, false);
             const status = document.getElementById('arenaRefereeStatus');
             status.textContent = user ? '正在確認主控權限' : '裁判連線等候主控登入';
             if (!user) return;
@@ -834,6 +844,11 @@
                     status.textContent = '此帳號未獲主控授權 · 使用者 ID：' + user.uid;
                     return;
                 }
+                if (!(await verifyArenaRefereeIsolation(cloud))) {
+                    status.textContent = '請先套用 Firebase 權限規則，才能啟用裁判碼';
+                    return;
+                }
+                if (arenaCloud !== cloud || cloud.app.auth().currentUser?.uid !== user.uid) return;
                 const epoch = makeRefereeEpoch();
                 const bracketRef = cloud.tournament.child('bracketData');
                 const savedBracket = (await bracketRef.once('value')).val();
@@ -843,6 +858,11 @@
                 );
                 if (arenaCloud !== cloud || cloud.app.auth().currentUser?.uid !== user.uid) return;
                 status.textContent = '裁判接收中，請保持主控頁開啟';
+                cloud.refereeReady = true;
+                cloud.gate = cloud.root.child('refereeGate');
+                cloud.gate.on('value', snapshot => {
+                    if (arenaCloud === cloud && cloud.refereeReady) renderArenaRefereeCode(snapshot.val(), true);
+                });
                 cloud.requests = cloud.root.child('refereeInbox');
                 cloud.queue = Promise.resolve();
                 cloud.requests.on('child_added', snapshot => {
@@ -858,6 +878,52 @@
             }
         }
 
+        async function verifyArenaRefereeIsolation(cloud) {
+            const probe = firebase.initializeApp(cloud.app.options, cloud.app.name + '-permission-check');
+            try {
+                await probe.database().ref('a7Arena/tournament').once('value');
+                return false;
+            } catch (error) {
+                return String(error.code).toLowerCase() === 'permission_denied';
+            } finally {
+                await probe.delete();
+            }
+        }
+
+        function renderArenaRefereeCode(gate, ready) {
+            const active = Boolean(gate?.code && gate.expiresAt > Date.now());
+            document.getElementById('makeRefereeCode').disabled = !ready;
+            document.getElementById('revokeRefereeCode').disabled = !ready || !active;
+            document.getElementById('arenaRefereeCode').textContent = active
+                ? `裁判碼 ${gate.code.match(/.{4}/g).join('-')} · 台灣時間午夜到期` : '';
+        }
+
+        function arenaRefereeExpiry(now = Date.now()) {
+            const offset = 8 * 3600000;
+            const taipei = new Date(now + offset);
+            return Date.UTC(taipei.getUTCFullYear(), taipei.getUTCMonth(), taipei.getUTCDate() + 1) - offset;
+        }
+
+        async function setArenaRefereeCode(enabled) {
+            const cloud = arenaCloud;
+            if (!cloud?.refereeReady) return;
+            const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const code = enabled ? Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => alphabet[byte & 31]).join('') : '';
+            const expiresAt = enabled ? arenaRefereeExpiry() : 0;
+            const revision = makeRefereeEpoch();
+            try {
+                await cloud.root.update({
+                    refereeGate: enabled ? { code, expiresAt, revision } : null,
+                    refereeAccess: { expiresAt, revision },
+                    refereeGrants: null
+                });
+                showToast(enabled ? '已產生裁判碼，請另外提供給現場裁判' : '已停用裁判碼');
+            } catch (error) {
+                console.error('裁判碼設定失敗', error);
+                showToast('裁判碼設定失敗，請檢查主控權限');
+            }
+        }
+
         async function consumeArenaRefereeRequest(cloud, requestId) {
             if (arenaCloud !== cloud) return;
             await cloud.root.transaction(data => {
@@ -867,12 +933,16 @@
                 const tournament = data.tournament;
                 const bracket = tournament?.bracketData;
                 const match = bracket?.rounds?.[request.round]?.[request.match];
+                const gate = data.refereeGate;
+                const grant = data.refereeGrants?.[request.uid];
                 let error = '';
                 const recent = Number.isFinite(request.at) && Math.abs(Date.now() - request.at) <= 90000;
                 const sameMatch = bracket?.refereeEpoch && bracket.refereeEpoch === request.epoch &&
                     cPlayable(match) && match.p1.id === request.p1 && match.p2.id === request.p2 &&
                     match.station === request.station && match.stationSequence === request.sequence;
-                if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
+                if (!gate?.code || gate.expiresAt <= Date.now() || gate.revision !== request.gateRevision ||
+                    grant !== gate.code) error = '裁判碼已過期或已停用，請重新輸入';
+                else if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
                 else if (request.kind === 'start') {
                     const busy = bracket.rounds.some(round => round.some(other =>
                         other !== match && other.station === match.station && other.playing));
