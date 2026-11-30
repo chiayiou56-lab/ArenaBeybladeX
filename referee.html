@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>A7 Arena｜裁判工具</title>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="referee-relay.js?v=2"></script>
+  <script src="referee-relay.js?v=3"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -132,6 +132,7 @@
         const first = await state.once('value');
         const session = await relay.unpack(first.val(), 'state');
         if (!session.expiresAt || session.expiresAt <= Date.now()) throw new Error('expired');
+        relay.server = session.server === true;
         let uid = sessionStorage.getItem('a7_temp_referee_device');
         if (!uid) {
           uid = ArenaRefereeRelay.random(24);
@@ -296,7 +297,7 @@
       busy = true;
       renderSchedule();
       renderScores();
-      target.textContent = '等待主控接收…';
+      target.textContent = room.server ? '正在同步判決…' : '等待主控接收…';
       const uid = user.uid;
       const relay = room;
       const entry = relay.ref.child('requests').push();
@@ -310,7 +311,15 @@
             listener = receipt.on('value', snapshot => {
               if (snapshot.exists()) relay.unpack(snapshot.val(), 'reply:' + entry.key).then(resolve, reject);
             }, reject);
-            entry.set(request).catch(reject);
+            entry.set(request).then(async () => {
+              if (!relay.server) return;
+              const result = await fetch('/api/referee-command', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({room:relay.room,id:entry.key})
+              });
+              if (!result.ok) throw new Error('command');
+            }).catch(reject);
           }),
           new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('timeout')), 15000); })
         ]);
@@ -318,7 +327,9 @@
         target.textContent = answer.message;
         return answer.ok === true;
       } catch (error) {
-        target.textContent = error.message === 'timeout' ? '主控尚未回覆，請先確認賽程狀態。原指令仍可能稍後處理。' : '送出失敗，請確認裁判授權及網路連線。';
+        target.textContent = error.message === 'timeout' && !relay.server
+          ? '主控尚未回覆，請先確認賽程狀態。原指令仍可能稍後處理。'
+          : '同步未確認，請先查看賽程狀態再重試。';
         return false;
       } finally {
         clearTimeout(timeout);

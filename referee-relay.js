@@ -26,6 +26,8 @@ const ArenaRefereeRelay = (() => {
         const room = Array.from(new Uint8Array(name), byte => byte.toString(16).padStart(2, '0')).join('');
         const key = await crypto.subtle.importKey('raw', material, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
         return {
+            room,
+            serverKey: Array.from(new Uint8Array(material), byte => byte.toString(16).padStart(2, '0')).join(''),
             ref: root.child('refereeTemporary/' + room),
             async pack(value, context) {
                 const iv = crypto.getRandomValues(new Uint8Array(12));

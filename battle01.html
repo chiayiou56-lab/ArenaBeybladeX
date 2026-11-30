@@ -15,7 +15,8 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-    <script src="referee-relay.js?v=2"></script>
+    <script src="referee-relay.js?v=3"></script>
+    <script src="referee-match-engine.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <script>
@@ -796,6 +797,7 @@
                     tournament.on('value', (snapshot) => {
                     if (session !== arenaCloudSession || !cloud.hostAuthorized) return;
                     const cloudData = snapshot.val();
+                    cloud.latestTournament = cloudData;
                     if (cloudData) {
                         const oldTarget = bracketData.target;
                         const oldAutomaticFinals = bracketData.automaticFinals;
@@ -875,6 +877,7 @@
                         status.textContent = '';
                         document.getElementById('arenaRefereeStatus').textContent = '可產生裁判碼。比賽期間請保持主控頁開啟。';
                         subscribeTournament();
+                        restoreServerRefereeRoom(cloud).catch(console.error);
                     } catch {
                         if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
                         await app.auth().signOut();
@@ -1375,6 +1378,23 @@
         function publishTemporaryBracket(cloud) {
             const room = cloud?.temporaryRoom;
             if (!room || room.expiresAt <= Date.now()) return Promise.resolve();
+            if (room.server) {
+                const tournament = cloud.latestTournament;
+                if (!tournament) return Promise.resolve();
+                room.publish = room.publish.catch(()=>{}).then(async () => {
+                    if (cloud.temporaryRoom !== room || cloud.latestTournament !== tournament) return;
+                    const state = await room.pack(arenaRefereeEngine(tournament).project(room.expiresAt), 'state');
+                    await cancelCloudHostMatch(cloud, data => {
+                        if (data?.refereeServer?.room !== room.room ||
+                            JSON.stringify(data.tournament) !== JSON.stringify(tournament)) return;
+                        const channel = data.refereeTemporary?.[room.room];
+                        if (!channel) return;
+                        channel.state = state;
+                        return data;
+                    });
+                });
+                return room.publish;
+            }
             const rounds = (bracketData.rounds || []).map(round => round.map(match => ({
                 p1:match.p1 && {id:match.p1.id,name:match.p1.name},
                 p2:match.p2 && {id:match.p2.id,name:match.p2.name},
@@ -1409,9 +1429,49 @@
             if (!room) return;
             cloud.temporaryRoom = null;
             clearTimeout(room.timer);
+            if (room.server) return;
             room.commands.off('child_added');
             if (room.keepRoot) cloud.root.off('value', room.keepRoot);
             room.ref.remove().catch(error => console.error('關閉臨時裁判連線失敗', error));
+        }
+
+        async function restoreServerRefereeRoom(cloud) {
+            const gate = (await cloud.root.child('refereeServer').once('value')).val();
+            if (!gate || gate.expiresAt <= Date.now() || arenaCloud !== cloud ||
+                !cloud.hostAuthorized || cloud.creatingTemporaryRoom) return;
+            const room = await ArenaRefereeRelay.open(cloud.root, gate.invite, gate.code);
+            if (arenaCloud !== cloud || !cloud.hostAuthorized || cloud.creatingTemporaryRoom ||
+                gate.room !== room.room) return;
+            attachServerRefereeRoom(cloud, room, gate);
+        }
+
+        function attachServerRefereeRoom(cloud, room, gate) {
+            Object.assign(room, {server:true,invite:gate.invite,expiresAt:gate.expiresAt,publish:Promise.resolve()});
+            cloud.temporaryRoom = room;
+            room.timer = setTimeout(() => {
+                if (cloud.temporaryRoom !== room) return;
+                stopTemporaryReferees(cloud);
+                renderArenaRefereeCode(null, isCloudConnected);
+                document.getElementById('arenaRefereeStatus').textContent = '裁判碼已過期';
+            }, Math.max(0, gate.expiresAt - Date.now()));
+            document.getElementById('arenaRefereeStatus').textContent = '伺服器接收裁判指令，可關閉主控台';
+            renderArenaRefereeCode(gate, true);
+        }
+
+        async function configureServerRefereeRoom(cloud, gate, state) {
+            const result = await cancelCloudHostMatch(cloud, data => {
+                if (!data) return gate ? undefined : null;
+                if (gate && !data.tournament) return;
+                data.refereeTemporary ||= {};
+                const previous = data.refereeServer?.room;
+                if (previous) delete data.refereeTemporary[previous];
+                if (gate) {
+                    data.refereeServer = gate;
+                    data.refereeTemporary[gate.room] = {state};
+                } else delete data.refereeServer;
+                return data;
+            });
+            if (!result.committed) throw new Error('Referee room update was not committed');
         }
 
         async function setTemporaryRefereeCode(cloud, enabled) {
@@ -1420,13 +1480,13 @@
             stopTemporaryReferees(cloud);
             const status = document.getElementById('arenaRefereeStatus');
             renderArenaRefereeCode(null, false);
-            if (!enabled) {
-                status.textContent = '比賽模式：裁判碼已停用';
-                cloud.creatingTemporaryRoom = false;
-                renderArenaRefereeCode(null, true);
-                return;
-            }
             try {
+                if (!enabled) {
+                    await configureServerRefereeRoom(cloud, null);
+                    status.textContent = '裁判碼已停用';
+                    renderArenaRefereeCode(null, true);
+                    return;
+                }
                 if (bracketData.rounds?.length && !bracketData.refereeEpoch) {
                     await saveAllToStorage();
                 }
@@ -1435,6 +1495,15 @@
                 const invite = ArenaRefereeRelay.random(24);
                 const room = await ArenaRefereeRelay.open(cloud.root, invite, code);
                 if (arenaCloud !== cloud) return;
+                const response = await fetch('/api/referee-command', {cache:'no-store'}).catch(()=>null);
+                if (response?.ok) {
+                    const gate = {room:room.room,key:room.serverKey,invite,code,expiresAt};
+                    const state = await room.pack(arenaRefereeEngine({bracketData,top3Data}).project(expiresAt), 'state');
+                    await configureServerRefereeRoom(cloud, gate, state);
+                    if (arenaCloud === cloud) attachServerRefereeRoom(cloud, room, gate);
+                    return;
+                }
+                await configureServerRefereeRoom(cloud, null);
                 room.invite = invite;
                 room.expiresAt = expiresAt;
                 room.commands = room.ref.child('requests');
@@ -1478,7 +1547,7 @@
             let reply = {ok:false,message:'尚未建立賽程'};
             const tx = await cloud.root.transaction(data => {
                 if (!data?.tournament || cloud.temporaryRoom !== room || room.expiresAt <= Date.now()) return;
-                reply = applyArenaRefereeRequest(data, request, true);
+                reply = arenaRefereeEngine(data.tournament).apply(data, request, true);
                 return data;
             }, undefined, false);
             if (!tx.committed && reply.ok) reply = {ok:false,message:'未完成更新，請重試'};
