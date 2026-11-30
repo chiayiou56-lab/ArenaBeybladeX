@@ -1453,7 +1453,8 @@
         }
 
         function cSourceLabel(previousRoundIndex, matchIndex) {
-            return `第 ${previousRoundIndex + 1} 輪第 ${matchIndex + 1} 場勝者`;
+            const match = bracketData.rounds?.[previousRoundIndex]?.[matchIndex];
+            return `第 ${previousRoundIndex + 1} 輪${cMatchVenue(match, matchIndex)}勝者`;
         }
 
         function cPlaceholder(roundIndex, matchIndex) {
@@ -1505,7 +1506,10 @@
                 }
                 if (changed) {
                     resetCResult(match);
-                    if (rIdx > 0) delete match.station;
+                    if (rIdx > 0) {
+                        delete match.station;
+                        delete match.stationSequence;
+                    }
                 }
                 const { p1, p2 } = match;
                 if (isByePlayer(p1) && isCEntrant(p2)) match.winner = p2;
@@ -1572,11 +1576,26 @@
                 round.flatMap((match, m) => cPlayable(match) ? [{match, r, m}] : []));
         }
 
+        function cMatchVenue(match, index) {
+            if (match?.station && match.stationSequence) {
+                return `第 ${match.station} 台・第 ${match.stationSequence} 場`;
+            }
+            return bracketData.stationCount ? `籤位 ${index + 1}` : `第 ${index + 1} 場`;
+        }
+
+        function nextCStationSequence(round, station) {
+            return 1 + round.reduce((max, match) => match.station === station
+                ? Math.max(max, match.stationSequence || 0) : max, 0);
+        }
+
         function updateCStations() {
             const count = bracketData.stationCount;
             if (!count) return;
             for (const match of bracketData.rounds[0] || []) {
-                if (!cPlayable(match)) delete match.station;
+                if (!cPlayable(match)) {
+                    delete match.station;
+                    delete match.stationSequence;
+                }
             }
             const games = cStationGames();
             const stations = Array.from({length: count}, (_, i) => i + 1);
@@ -1593,13 +1612,19 @@
                 const next = games.find(({match, r}) => r > 0 && !match.winner && !match.station);
                 if (next) next.match.station = station;
             }
+            for (const {match, r} of games) {
+                if (match.station && !match.stationSequence) {
+                    match.stationSequence = nextCStationSequence(bracketData.rounds[r], match.station);
+                }
+            }
         }
 
         function moveCStation(r, m, value) {
             const match = bracketData.rounds?.[r]?.[m];
             const station = Number(value);
-            if (!cPlayable(match) || match.playing || match.winner ||
-                !Number.isInteger(station) || station < 1 || station > bracketData.stationCount) return;
+            if (!bracketData.stationCount || !cPlayable(match) || match.playing || match.winner ||
+                match.station === station || !Number.isInteger(station) || station < 1 || station > bracketData.stationCount) return;
+            match.stationSequence = nextCStationSequence(bracketData.rounds[r], station);
             match.station = station;
             updateCStations();
             saveAllToStorage();
@@ -1613,7 +1638,7 @@
             const canMove = cPlayable(match) && !match.winner && !match.playing && !treeSwapMode;
             const badge = document.createElement(canMove ? 'button' : 'span');
             badge.className = 'c-station-label';
-            badge.textContent = match.station ? `第 ${match.station} 台` : '待分台';
+            badge.textContent = match.station ? cMatchVenue(match, m) : '待分台';
             if (match.station) badge.dataset.station = match.station;
             label.append(' · ', badge);
             if (!canMove) return;
@@ -1621,7 +1646,7 @@
             const picker = document.createElement('select');
             picker.id = `cMove-${r}-${m}`;
             picker.className = 'ml-1 rounded border border-bey-border bg-bey-card px-1 py-0.5 text-xs';
-            picker.setAttribute('aria-label', `第 ${r+1} 輪第 ${m+1} 場換台`);
+            picker.setAttribute('aria-label', `第 ${r+1} 輪${cMatchVenue(match, m)}換台`);
             picker.hidden = true;
             if (!match.station) picker.add(new Option('選擇台號', '', true, true));
             for (let station = 1; station <= count; station++) {
@@ -1671,11 +1696,12 @@
                 col.appendChild(header);
 
                 const matchesDiv = document.createElement('div');
-                matchesDiv.className = rIdx === 0 ? "flex flex-col gap-4" : "flex flex-col gap-2";
+                matchesDiv.className = "flex flex-col gap-2";
 
                 const stationOrder = match => match.station ?? Number.POSITIVE_INFINITY;
                 const matches = round.map((match, index) => ({ match, index }));
-                matches.sort((a, b) => stationOrder(a.match) - stationOrder(b.match) || a.index - b.index);
+                matches.sort((a, b) => stationOrder(a.match) - stationOrder(b.match) ||
+                    (a.match.stationSequence || 0) - (b.match.stationSequence || 0) || a.index - b.index);
                 matches.forEach(({ match: m, index: mIdx }, displayIndex) => {
                     const matchCard = document.createElement('div');
                     matchCard.className = "arena-match bg-bey-dark border rounded-xl p-3 space-y-2 cursor-pointer transition-all";
@@ -1696,7 +1722,7 @@
                         const player = m[`p${side}`];
                         const source = m[`source${side}`];
                         const label = Number.isInteger(source) ? cSourceLabel(rIdx - 1, source) : '';
-                        const name = escapeHtmlFinal(player?.name || '待定');
+                        const name = escapeHtmlFinal(player?.id === 'TBD' && label ? label : player?.name || '待定');
                         return `<span class="truncate ${player?.id === 'TBD' ? 'c-source' : ''}" title="${escapeHtmlFinal(label || player?.name || '')}">${name}</span>`;
                     };
                     matchCard.innerHTML = `
@@ -1722,7 +1748,7 @@
                     } else if(treeSwapMode) matchCard.classList.add('opacity-60');
                     const matchLabel = document.createElement('div');
                     matchLabel.className = 'c-match-label px-2';
-                    matchLabel.textContent = `第 ${mIdx + 1} 場`;
+                    matchLabel.textContent = m.station ? `第 ${rIdx + 1} 輪` : cMatchVenue(m, mIdx);
                     renderCMatchStation(m, rIdx, mIdx, matchLabel);
                     if (m.playing || (m.winner && cPlayable(m))) {
                         matchLabel.append(m.playing ? ' · 比賽中' : ' · 已結束');
@@ -1756,8 +1782,7 @@
                 renderBracketTree();
             }
             activeModalRef = { rIdx, mIdx, baseline: cMatchSnapshot(m) };
-            const stationLabel = m.station ? ` · 第 ${m.station} 台` : '';
-            document.getElementById('modalMatchTitle').innerText = `第 ${rIdx + 1} 輪第 ${mIdx + 1} 場${stationLabel} · 計分`;
+            document.getElementById('modalMatchTitle').innerText = `第 ${rIdx + 1} 輪・${cMatchVenue(m, mIdx)} · 計分`;
             document.getElementById('modalP1Seed').innerText = `#${m.seed1 || '00'}`;
             document.getElementById('modalP1Name').innerText = m.p1.name;
             document.getElementById('modalP1Score').innerText = m.score1 || 0;

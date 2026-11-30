@@ -89,7 +89,8 @@ h2 { margin: 0; font-size: clamp(19px, 2.45vw, 31px); font-weight: 850; letter-s
   font-weight: 850;
   font-size: 15px;
 }
-.matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.matches { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 7px; }
+.match.station-group-start { margin-top: 8px; }
 .match {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -189,6 +190,22 @@ function renderBracket(data) {
   }
 
   const links=[];
+  const stationInfo=rounds.map(round=>{
+    const matches=Array.isArray(round) ? round : [];
+    const info=matches.map(match=>{
+      const station=Number(match?.station);
+      const sequence=Number(match?.stationSequence);
+      return {station:[1,2,3].includes(station) ? station : 0, sequence:Number.isInteger(sequence) && sequence>0 ? sequence : 0};
+    });
+    const last=[0,0,0,0];
+    for (const {station,sequence} of info) last[station]=Math.max(last[station],sequence);
+    for (const entry of info) if (entry.station && !entry.sequence) entry.sequence=++last[entry.station];
+    return info;
+  });
+  const venueFor=(round,index)=>{
+    const info=stationInfo[round]?.[index];
+    return info?.station ? `第 ${info.station} 台・第 ${info.sequence} 場` : `籤位 ${index+1}`;
+  };
   const cards=rounds.map((round, ri) => {
     const col=el('div','round');
     col.append(el('div','round-title', ['第一輪','第二輪','第三輪'][ri] || `第 ${ri+1} 輪`));
@@ -197,12 +214,11 @@ function renderBracket(data) {
       if (!match) return null;
       const box=el('div','match');
       const meta=el('div','match-meta');
-      const station=Number(match.station);
-      const assigned=[1,2,3].includes(station);
+      const {station}=stationInfo[ri][mi];
       const bye=[match.p1,match.p2].some(player=>String(player?.id ?? '').startsWith('BYE_'));
-      const venue=assigned ? `第 ${station} 台` : bye ? '輪空' : '待分台';
-      const venueTag=el('span','match-tag',`${venue}・第 ${mi+1} 場`);
-      if (assigned) venueTag.dataset.station=station;
+      const venue=venueFor(ri,mi);
+      const venueTag=el('span','match-tag',station ? venue : `${bye ? '輪空' : '待分台'}・${venue}`);
+      if (station) venueTag.dataset.station=station;
       meta.append(el('span','match-tag',`第 ${ri+1} 輪`),venueTag);
       box.append(meta);
       const rows=el('div');
@@ -210,7 +226,10 @@ function renderBracket(data) {
         const player=match['p'+side] || {};
         const won=player.id != null && match.winner?.id === player.id;
         const row=el('div','player'+(won ? ' win' : ''));
-        row.append(el('span','player-name',player.name || '待定'),el('span','score',match['score'+side] ?? 0));
+        const source=match['source'+side];
+        const playerName=player.id === 'TBD' && ri>0 && Number.isInteger(source)
+          ? `第 ${ri} 輪${venueFor(ri-1,source)}勝者` : player.name || '待定';
+        row.append(el('span','player-name',playerName),el('span','score',match['score'+side] ?? 0));
         if (won) {
           const crown=el('span','crown','👑');
           crown.setAttribute('aria-label','勝者');
@@ -220,9 +239,15 @@ function renderBracket(data) {
         rows.append(row);
       }
       box.append(rows);
-      matches.append(box);
-      if (ri > 0) links.push({ to:box, fromRound:ri-1, from:[match.source1,match.source2].filter(Number.isInteger) });
+      if (ri > 0) links.push({ to:box, fromRound:ri-1, channel:mi, channels:round.length,
+        from:[match.source1,match.source2].filter(Number.isInteger) });
       return box;
+    });
+    const display=nodes.flatMap((node,i)=>node ? [{node,...stationInfo[ri][i],index:i}] : []);
+    display.sort((a,b)=>(a.station || 4)-(b.station || 4) || a.sequence-b.sequence || a.index-b.index);
+    display.forEach(({node,station},i)=>{
+      if (i>0 && station!==display[i-1].station) node.classList.add('station-group-start');
+      matches.append(node);
     });
     col.append(matches);
     target.append(col);
@@ -240,13 +265,13 @@ function renderBracket(data) {
       overlay.append(segment);
     };
     overlay.replaceChildren();
-    for (const {to,fromRound,from} of links) {
+    for (const {to,fromRound,from,channel,channels} of links) {
       const inputs=from.map(i=>cards[fromRound]?.[i]).filter(Boolean).map(card=>card.getBoundingClientRect());
       if (!inputs.length) continue;
       const destination=to.getBoundingClientRect();
       const entry=destination.left-bounds.left;
       const exit=inputs[0].right-bounds.left;
-      const stem=(entry+exit)/2;
+      const stem=exit+(entry-exit)*(channel+1)/(channels+1);
       const center=rect=>(rect.top+rect.bottom)/2-bounds.top;
       const ends=[...inputs.map(center),center(destination)];
       inputs.forEach(input=>line(input.right-bounds.left,center(input),stem,center(input)));
