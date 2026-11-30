@@ -362,7 +362,7 @@
         <section id="pageC" class="space-y-6 hidden">
             <div class="bg-bey-card border border-bey-border rounded-2xl p-5 space-y-3">
                 <h2 class="font-bold text-bey-accent">📡 即時查詢公開設定</h2>
-                <p class="text-xs text-neutral-400">開放後即時更新；關閉不影響本頁資料。請先確認雲端已連線。</p>
+                <p class="text-xs text-neutral-400">C、D 同一時間只公開一頁。開放其中一頁會自動關閉另一頁的觀眾查詢。</p>
                 <div class="flex flex-wrap gap-3"><button id="publicCBtn" onclick="togglePublic('c')" class="px-4 py-3 rounded-xl font-bold bg-neutral-700 text-white">C 頁對戰樹：關閉</button><button id="publicDBtn" onclick="togglePublic('d')" class="px-4 py-3 rounded-xl font-bold bg-neutral-700 text-white">D 頁決賽：關閉</button><button onclick="startNewPublicContest()" class="px-4 py-3 rounded-xl font-bold bg-rose-700 text-white">開始新比賽（關閉公開）</button></div>
             </div>
             <div class="bg-bey-card border border-bey-border rounded-2xl p-6 shadow-xl space-y-4">
@@ -792,7 +792,7 @@
                             }
                         }
                         top3Data = cloudData.top3Data || { players: [], matches: [] };
-                        publicSettings = { c: cloudData.publicSettings?.c === true, d: cloudData.publicSettings?.d === true };
+                        publicSettings = normalizePublicSettings(cloudData.publicSettings);
                         renderPublicSettings();
 
                         migrateCBracket();
@@ -1040,8 +1040,9 @@
             }
             if (!error) {
                 data.public ||= {};
-                if (tournament.publicSettings?.c === true) data.public.bracketData = publicArenaBracket(bracket);
-                data.public.cOpen = tournament.publicSettings?.c === true;
+                data.public.cOpen = normalizePublicSettings(tournament.publicSettings).c;
+                if (data.public.cOpen) data.public.bracketData = publicArenaBracket(bracket);
+                else delete data.public.bracketData;
             }
             return {ok: !error, message: error || (request.kind === 'start' ? '已開打' : '已確認勝者並晉級')};
         }
@@ -1299,6 +1300,11 @@
             if (tabId === 'E') renderRandomPlayerDrawUI();
         }
 
+        function normalizePublicSettings(settings) {
+            const d = settings?.d === true;
+            return { c: !d && settings?.c === true, d };
+        }
+
         function renderPublicSettings() {
             for (const [key, id, label] of [['c','publicCBtn','C 頁對戰樹'], ['d','publicDBtn','D 頁決賽']]) {
                 const button = document.getElementById(id);
@@ -1309,7 +1315,8 @@
         }
         function togglePublic(key) {
             if (!isCloudConnected) { showToast('請先連線雲端，才能設定公開狀態'); return; }
-            publicSettings[key] = !publicSettings[key];
+            const opening = !publicSettings[key];
+            publicSettings = { c: opening && key === 'c', d: opening && key === 'd' };
             renderPublicSettings(); saveAllToStorage();
         }
         function startNewPublicContest() {
@@ -1375,7 +1382,7 @@
                 const t = localStorage.getItem('a7_arena_top3');
                 if (t) top3Data = JSON.parse(t);
                 const visibility = localStorage.getItem('a7_arena_public_settings');
-                if (visibility) { const v = JSON.parse(visibility); publicSettings = {c: v.c === true, d: v.d === true}; }
+                if (visibility) publicSettings = normalizePublicSettings(JSON.parse(visibility));
             } catch(e) { console.error(e); }
         }
 
