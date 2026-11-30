@@ -1083,6 +1083,20 @@
             return data;
         }
 
+        async function cancelCloudHostMatch(cloud, update) {
+            // A tournament-child listener does not populate the complete root for a transaction.
+            let listener;
+            try {
+                await new Promise((resolve, reject) => {
+                    listener = cloud.root.on('value', resolve, reject);
+                });
+                if (arenaCloud !== cloud) return {committed:false};
+                return await cloud.root.transaction(update, undefined, false);
+            } finally {
+                if (listener) cloud.root.off('value', listener);
+            }
+        }
+
         function bindHostCancelButton(button, stage, r, index, initialMatch, baseline = null) {
             button.onclick = async event => {
                 event.stopPropagation();
@@ -1102,9 +1116,8 @@
                         [progress.score1,progress.score2]);
                     if (!choice) return;
                     if (isCloudConnected && arenaCloud) {
-                        const result = await arenaCloud.root.transaction(
-                            data => cancelHostMatch(data,stage,r,index,expected,choice,baseline != null ? progress : null),
-                            undefined, false);
+                        const result = await cancelCloudHostMatch(arenaCloud,
+                            data => cancelHostMatch(data,stage,r,index,expected,choice,baseline != null ? progress : null));
                         if (!result.committed) { showToast('場次狀態已變更，請重新選擇'); return; }
                     } else {
                         if (!cancelHostMatch({tournament:{bracketData,top3Data}},stage,r,index,
