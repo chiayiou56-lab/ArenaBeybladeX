@@ -335,6 +335,7 @@
                         <div class="flex items-center gap-2 pb-2">
                             <label for="cStationCount" class="font-bold text-bey-gold">比賽台數</label>
                             <select id="cStationCount" onchange="setCStationCount(this.value)" class="bg-bey-card text-white border border-bey-border rounded-lg px-3 py-2">
+                                <option value="1" selected>1 台</option>
                                 <option value="2">2 台</option>
                                 <option value="3">3 台</option>
                             </select>
@@ -689,7 +690,7 @@
         let bracketData = { rounds: [] };
         let top3Data = { players: [], matches: [] };
         let publicSettings = { c: false, d: false };
-        let cStationCount = 2;
+        let cStationCount = 1;
         let activeModalRef = { rIdx: null, mIdx: null };
         let activeDModalIdx = null;
         let cSidesSwapped = false;
@@ -779,7 +780,7 @@
                         }
                         players = cloudData.players || [];
                         tournamentSize = cloudData.tournamentSize !== undefined ? cloudData.tournamentSize : 16;
-                        cStationCount = Number(cloudData.cStationCount ?? cloudData.bracketData?.stationCount) === 3 ? 3 : 2;
+                        cStationCount = normalizeCStationCount(cloudData.cStationCount);
                         assignedSeeds = cloudData.assignedSeeds || [];
                         bracketData = cloudData.bracketData || { rounds: [] };
                         if (activeDModalIdx !== null) {
@@ -1461,7 +1462,7 @@
                 if (sd) assignedSeeds = JSON.parse(sd);
                 const b = localStorage.getItem('a7_arena_bracket');
                 if (b) bracketData = JSON.parse(b);
-                cStationCount = Number(localStorage.getItem('a7_arena_c_station_count') ?? bracketData.stationCount) === 3 ? 3 : 2;
+                cStationCount = normalizeCStationCount(localStorage.getItem('a7_arena_c_station_count'));
                 const t = localStorage.getItem('a7_arena_top3');
                 if (t) top3Data = JSON.parse(t);
                 const visibility = localStorage.getItem('a7_arena_public_settings');
@@ -1731,8 +1732,13 @@
             setTournamentSize(n);
         }
 
+        function normalizeCStationCount(value) {
+            const count = Number(value);
+            return [1, 2, 3].includes(count) ? count : 1;
+        }
+
         function setCStationCount(value) {
-            cStationCount = Number(value) === 3 ? 3 : 2;
+            cStationCount = normalizeCStationCount(value);
             saveAllToStorage();
         }
 
@@ -1855,6 +1861,14 @@
                 showToast('對調會使其中一場沒有選手，請選擇其他籤位');
                 return;
             }
+            if (swapsBye && slotA !== slotB && bracketData.uniqueByes) {
+                const from = isByePlayer(playerA) ? slotA : slotB;
+                const to = from === slotA ? slotB : slotA;
+                if (!cByePathsAreUnique(first.indexOf(from), first.indexOf(to))) {
+                    showToast('這次對調可能讓同一位選手輪空兩次，請改選其他籤位');
+                    return;
+                }
+            }
             const detail = swapsBye ? '涉及輪空及參賽者變動的場次會重置比分。' : '比分與勝負會保留在原籤位。';
             if (!confirm(`確定交換 ${playerA.name} 與 ${playerB.name}？\n${detail}`)) return;
             // 全部輪次同步交換選手身分；比分、勝負所屬位置及對戰順序均不變。
@@ -1913,6 +1927,15 @@
             if (!first?.length) { showToast('目前沒有可重置的對戰樹'); return; }
             const detail = bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
             if (!confirm(`確定重置 C 頁所有輪次的比分與勝負？${detail}`)) return;
+            if (bracketData.uniqueByes) {
+                bracketData.rounds.flat().forEach(resetCResult);
+                delete bracketData.refereeEpoch;
+                propagateBracketWinners();
+                saveAllToStorage();
+                renderBracketTree();
+                showToast('已重置 C 頁比分與勝負');
+                return;
+            }
             for (const m of first) resetCResult(m);
             const { target, stationCount, automaticFinals } = bracketData;
             bracketData = { fixedVersion: 1, target, rounds: [first] };
@@ -1983,6 +2006,84 @@
             return compareCPlans(three, four) < 0 ? three : four;
         }
 
+        function planCUniqueByes(entrants) {
+            const memo = new Map();
+            function find(count, used) {
+                if (count <= 3) return {target:count,byes:0,concentration:0,pairs:[]};
+                const key = count * (entrants + 1) + used;
+                if (memo.has(key)) return memo.get(key);
+                let best = count === 4 ? {target:4,byes:0,concentration:0,pairs:[]} : null;
+                for (let pairs = Math.floor(count / 2); pairs > 0 && pairs * 2 >= used; pairs--) {
+                    const byes = count - 2 * pairs;
+                    // Pair used paths together to leave the most eligible paths next round.
+                    const next = find(count - pairs, Math.ceil(used / 2) + byes);
+                    if (!next) continue;
+                    const option = {target:next.target,byes:byes + next.byes,
+                        concentration:byes ** 2 + next.concentration,pairs:[pairs,...next.pairs]};
+                    if (!best || compareCPlans(option, best) < 0) best = option;
+                }
+                memo.set(key, best);
+                return best;
+            }
+            return find(entrants, 0);
+        }
+
+        function buildCUniqueRounds(entrants, plan) {
+            let paths = entrants.map(seed => ({seed, usedBye:false}));
+            for (const pairs of plan.pairs) {
+                const used = shuffleCEntrants(paths.filter(path => path.usedBye));
+                const clean = shuffleCEntrants(paths.filter(path => !path.usedBye));
+                const next = clean.splice(0, paths.length - 2 * pairs)
+                    .map(path => ({children:[path], usedBye:true}));
+                const playing = [...used, ...clean];
+                for (let i = 0; i < playing.length; i += 2) {
+                    const children = shuffleCEntrants(playing.slice(i, i + 2));
+                    next.push({children, usedBye:children.some(path => path.usedBye)});
+                }
+                paths = shuffleCEntrants(next);
+            }
+
+            const rounds = Array.from({length:Math.max(1, plan.pairs.length)}, () => []);
+            let byeSeed = Math.max(0, ...entrants.map(seed => Number(seed.seedNum) || 0));
+            // Emit subtrees in order so paired sources are adjacent in the previous round.
+            function emit(path, roundIndex) {
+                const [a, b] = path.children || [path];
+                const matches = rounds[roundIndex];
+                const bye = b ? null : makeCBye(`R${roundIndex}_M${matches.length}`);
+                let match;
+                if (roundIndex === 0) {
+                    match = makeCMatch(a.seed.player, b?.seed.player || bye,
+                        a.seed.seedNum, b?.seed.seedNum ?? ++byeSeed);
+                    if (bye && plan.pairs.length) assignedSeeds.push({player:bye,seedNum:byeSeed,isBye:true});
+                    if (bye && !plan.pairs.length) bye.name = '直接晉級';
+                } else {
+                    const source1 = emit(a, roundIndex - 1);
+                    const source2 = b ? emit(b, roundIndex - 1) : undefined;
+                    match = makeCMatch({id:'TBD',name:'TBD'}, bye || {id:'TBD',name:'TBD'});
+                    match.source1 = source1;
+                    if (source2 !== undefined) match.source2 = source2;
+                }
+                return matches.push(match) - 1;
+            }
+            for (const path of paths) emit(path, rounds.length - 1);
+            return rounds[0].length ? rounds : [];
+        }
+
+        function cByePathsAreUnique(oldByeIndex, newByeIndex) {
+            let used = bracketData.rounds[0].map((match, index) => index === newByeIndex ||
+                (index !== oldByeIndex && (isByePlayer(match.p1) || isByePlayer(match.p2))));
+            for (const round of bracketData.rounds.slice(1)) {
+                const next = [];
+                for (const match of round) {
+                    const bye = !Number.isInteger(match.source2);
+                    if (bye && used[match.source1]) return false;
+                    next.push(bye || used[match.source1] || used[match.source2]);
+                }
+                used = next;
+            }
+            return true;
+        }
+
         function resetCResult(match) {
             match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
             match.winner = null;
@@ -2002,30 +2103,15 @@
                 return;
             }
             const entrants = assignedSeeds.filter(seed => isCEntrant(seed.player));
-            const plan = chooseCFinalPlan(entrants.length);
-            const firstPairs = plan.pairs[0] || 0;
-            const first = [];
+            const plan = planCUniqueByes(entrants.length);
             assignedSeeds = [...entrants];
-            let nextSeed = 1 + Math.max(0, ...entrants.map(seed => Number(seed.seedNum) || 0));
-            for (let i = 0; i < entrants.length;) {
-                const a = entrants[i++];
-                let b;
-                if (first.length < firstPairs) b = entrants[i++];
-                else {
-                    const direct = plan.pairs.length === 0;
-                    const player = makeCBye(`FIRST_${i}`);
-                    if (direct) player.name = '直接晉級';
-                    b = {player,seedNum:nextSeed++,isBye:true};
-                    if (!direct) assignedSeeds.push(b);
-                }
-                first.push(makeCMatch(a.player, b.player, a.seedNum, b.seedNum));
-            }
-            bracketData = { fixedVersion: 1, target:plan.target, automaticFinals:true,
-                stationCount:cStationCount, rounds:first.length ? [first] : [] };
-            const opening = first.filter(cPlayable);
+            const rounds = buildCUniqueRounds(entrants, plan);
+            bracketData = {fixedVersion:1, target:plan.target, automaticFinals:true, uniqueByes:true,
+                stationCount:cStationCount, rounds};
+            const opening = (rounds[0] || []).filter(cPlayable);
             const stationSlots = shuffleCEntrants(opening.map((_, i) => i % cStationCount + 1));
             opening.forEach((match, i) => { match.station = stationSlots[i]; });
-            extendCBracket();
+            propagateBracketWinners();
             selectCFinalFormat();
             saveAllToStorage();
             renderBracketTree();
