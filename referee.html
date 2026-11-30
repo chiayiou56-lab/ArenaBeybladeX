@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>A7 Arena｜裁判工具</title>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="referee-relay.js"></script>
+  <script src="referee-relay.js?v=2"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -63,7 +63,7 @@
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
     <div class="heading"><h2 id="scoreTitle">對戰計分</h2><button id="closeScore" type="button">關閉</button></div>
-    <div class="toolbar"><button id="cancelStart" type="button">取消開打</button><small id="cancelStartHint"></small></div>
+  <div class="toolbar"><button id="cancelStart" type="button">取消開打</button></div>
     <div id="sides" class="sides"></div>
     <p id="scoreStatus" role="status" class="muted"></p>
   </dialog>
@@ -159,7 +159,8 @@
               const match = isFinal ? finals?.matches?.[selection.match] : bracket?.rounds?.[selection.round]?.[selection.match];
               const epoch = isFinal ? finals?.epoch : bracket?.refereeEpoch;
               if (epoch !== selection.epoch || match?.p1?.id !== selection.p1 ||
-                  match?.p2?.id !== selection.p2 || match?.refereeUid !== user.uid || !match?.playing) {
+                  match?.p2?.id !== selection.p2 || match?.refereeUid !== user.uid ||
+                  match?.run !== selection.run || !match?.playing) {
                 if ($('scoreDialog').open) $('scoreDialog').close();
                 active = null;
               }
@@ -214,7 +215,8 @@
             button.disabled = busy || (match.playing && !owned);
             button.onclick = async () => {
               const selection = { epoch: bracket.refereeEpoch, round:r, match:m, p1:match.p1.id, p2:match.p2.id,
-                station, sequence:match.stationSequence };
+                station, sequence:match.stationSequence,
+                run:match.playing ? match.run : ArenaRefereeRelay.random() };
               if (!match.playing && !await submit(selection, 'start')) return;
               if (!user) return;
               active = loadRefereeDraft(selection, match);
@@ -271,7 +273,8 @@
           button.type = 'button';
           button.disabled = busy || (match.playing && !owned);
           button.onclick = async () => {
-            const selection = {stage:'D', epoch:finals.epoch, match:index, p1:match.p1.id, p2:match.p2.id, station:match.station};
+            const selection = {stage:'D', epoch:finals.epoch, match:index, p1:match.p1.id, p2:match.p2.id,
+              station:match.station, run:match.playing ? match.run : ArenaRefereeRelay.random()};
             if (!match.playing && !await submit(selection,'start')) return;
             if (!user || finals?.epoch !== selection.epoch) return;
             active = loadRefereeDraft(selection, match);
@@ -287,7 +290,7 @@
       target.append(area);
     }
 
-    async function submit(selection, kind, scores = [0,0], winner = 0) {
+    async function submit(selection, kind, scores = [0,0], winner = 0, details = {}) {
       if (busy || !user) return false;
       const target = kind === 'start' ? $('status') : $('scoreStatus');
       busy = true;
@@ -301,7 +304,7 @@
       let timeout, listener;
       try {
         const request = await relay.pack({ ...selection, kind, uid, winner,
-          score1:scores[0], score2:scores[1], at:Date.now() }, 'request:' + entry.key);
+          score1:scores[0], score2:scores[1], ...details, at:Date.now() }, 'request:' + entry.key);
         const answer = await Promise.race([
           new Promise((resolve, reject) => {
             listener = receipt.on('value', snapshot => {
@@ -336,26 +339,32 @@
       if (match.playing && match.hasRecord) {
         try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
       } else sessionStorage.removeItem(key);
-      return { selection,key,players:[match.p1.name,match.p2.name],recorded:!!match.hasRecord,
-        scores:draft?.scores || [match.score1 || 0,match.score2 || 0],faults:draft?.faults || [0,0] };
+      return { selection,key,players:[match.p1.name,match.p2.name],
+        scores:draft?.scores || [match.score1 || 0,match.score2 || 0],
+        faults:draft?.faults || [match.fault1 || 0,match.fault2 || 0] };
     }
 
     async function recordRefereeAction(change) {
       const match = active;
       if (!match || busy) return;
-      if (!match.recorded) {
-        if (!await submit(match.selection,'touch') || active !== match) return;
-        match.recorded = true;
-      }
-      change(match);
-      sessionStorage.setItem(match.key,JSON.stringify({scores:match.scores,faults:match.faults}));
+      const next = {scores:[...match.scores],faults:[...match.faults]};
+      change(next);
+      const progress = {score1:next.scores[0],score2:next.scores[1],
+        fault1:next.faults[0],fault2:next.faults[1]};
+      if (!await submit(match.selection,'touch',undefined,0,{progress}) || active !== match) return;
+      Object.assign(match, next);
+      sessionStorage.removeItem(match.key);
       renderScores();
     }
 
     async function cancelRefereeStart() {
       const match = active;
-      if (!match || busy || match.recorded || !confirm('確定取消開打？此場會回到待開打，並釋放台位。')) return;
-      if (await submit(match.selection,'cancel')) {
+      if (!match || busy) return;
+      const choice = await ArenaRefereeRelay.chooseCancellation(match.players,match.scores);
+      if (!choice || active !== match) return;
+      const progress = {score1:match.scores[0],score2:match.scores[1],
+        fault1:match.faults[0],fault2:match.faults[1]};
+      if (await submit(match.selection,'cancel',undefined,0,{clear:choice === 'clear',progress})) {
         sessionStorage.removeItem(match.key);
         if ($('scoreDialog').open) $('scoreDialog').close();
         active = null;
@@ -365,8 +374,7 @@
 
     function renderScores() {
       if (!active) return;
-      $('cancelStart').disabled = busy || active.recorded;
-      $('cancelStartHint').textContent = active.recorded ? '已有計分或失誤紀錄，請由主控處理。' : '';
+      $('cancelStart').disabled = busy;
       const sides = $('sides');
       sides.replaceChildren();
       for (const side of [0,1]) {

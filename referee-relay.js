@@ -45,5 +45,37 @@ const ArenaRefereeRelay = (() => {
             }
         };
     }
-    return { random, numericCode, validInvite, open };
+    function chooseCancellation(players, scores) {
+        const dialog = document.createElement('dialog');
+        dialog.style.cssText = 'margin:auto;max-width:min(26rem,calc(100% - 2rem));padding:1.25rem;border:1px solid #666;border-radius:1rem;background:#242428;color:#fff';
+        const title = document.createElement('h2');
+        title.textContent = '取消這場開打？';
+        title.style.fontWeight = 'bold';
+        const detail = document.createElement('p');
+        detail.textContent = `${players[0]} ${scores[0]}：${scores[1]} ${players[1]}`;
+        detail.style.margin = '.75rem 0';
+        const form = document.createElement('form');
+        form.method = 'dialog';
+        form.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5rem';
+        for (const [value, label] of [['back','返回計分'],['keep','保留比分並取消'],['clear','清零並取消']]) {
+            const button = document.createElement('button');
+            button.value = value;
+            button.textContent = label;
+            button.autofocus = value === 'back';
+            button.style.cssText = 'border:1px solid #777;border-radius:.5rem;padding:.5rem;color:#fff;background:#37373b';
+            form.append(button);
+        }
+        dialog.append(title, detail, form);
+        document.body.append(dialog);
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => {
+                const choice = dialog.returnValue;
+                dialog.remove();
+                resolve(choice === 'keep' || choice === 'clear' ? choice : null);
+            }, {once:true});
+            dialog.showModal();
+        });
+    }
+
+    return { random, numericCode, validInvite, open, chooseCancellation };
 })();
