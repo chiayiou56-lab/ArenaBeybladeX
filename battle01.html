@@ -16,6 +16,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="referee-relay.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -385,10 +386,22 @@
                     <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">比賽模式：主控登入暫停</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生當天裁判碼</button>
+                    <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生裁判碼</button>
                     <button type="button" id="revokeRefereeCode" disabled onclick="setArenaRefereeCode(false)" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">停用裁判碼</button>
+                    <button type="button" id="shareRefereeInvite" disabled onclick="showArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">分享裁判邀請／QR Code</button>
                     <span id="arenaRefereeCode" class="text-sm text-bey-gold" aria-live="polite"></span>
                 </div>
+                <dialog id="arenaRefereeInviteDialog" aria-labelledby="arenaRefereeInviteTitle" class="w-11/12 max-w-sm rounded-xl border border-bey-border bg-bey-card p-4 text-white">
+                    <h3 id="arenaRefereeInviteTitle" class="text-lg font-bold">裁判邀請</h3>
+                    <p class="mt-2 text-sm">請裁判掃描 QR Code 或開啟專用網址，再輸入你提供的 6 位數字。</p>
+                    <div id="arenaInviteQr" class="mx-auto my-3 w-fit rounded-lg bg-white p-2 empty:hidden"></div>
+                    <a id="arenaInviteUrl" target="_blank" rel="noopener" class="block break-all text-xs text-bey-accent"></a>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onclick="copyArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2">複製網址</button>
+                        <form method="dialog"><button class="rounded-lg border border-bey-border px-3 py-2">關閉</button></form>
+                    </div>
+                    <p id="arenaInviteStatus" class="mt-2 text-xs" aria-live="polite"></p>
+                </dialog>
                 <div class="bg-bey-dark/70 border border-bey-border rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3"><div class="font-bold text-sm text-bey-gold"><i class="fa-solid fa-right-left mr-2"></i>手動對調選手</div><button id="toggleTreeSwapBtn" onclick="toggleTreeSwapMode()" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">開啟對調模式</button></div>
                     <p id="treeSwapHint" class="text-xs text-neutral-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位。與輪空交換時，受影響的場次會重置比分。</p>
@@ -901,14 +914,50 @@
             const active = Boolean(gate?.code && gate.expiresAt > Date.now());
             document.getElementById('makeRefereeCode').disabled = !ready;
             document.getElementById('revokeRefereeCode').disabled = !ready || !active;
+            document.getElementById('shareRefereeInvite').disabled = !ready || !active || !arenaCloud?.temporaryRoom?.invite;
+            if (!active && document.getElementById('arenaRefereeInviteDialog').open) {
+                document.getElementById('arenaRefereeInviteDialog').close();
+            }
+            const expiryText = active ? new Intl.DateTimeFormat('zh-TW', {
+                timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric',
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            }).format(gate.expiresAt) : '';
             document.getElementById('arenaRefereeCode').textContent = active
-                ? `裁判碼 ${gate.code.match(/.{4}/g).join('-')} · 台灣時間午夜到期` : '';
+                ? `裁判碼 ${gate.code} · 台灣時間 ${expiryText} 到期` : '';
         }
 
         function arenaRefereeExpiry(now = Date.now()) {
-            const offset = 8 * 3600000;
-            const taipei = new Date(now + offset);
-            return Date.UTC(taipei.getUTCFullYear(), taipei.getUTCMonth(), taipei.getUTCDate() + 1) - offset;
+            return now + 6 * 3600000;
+        }
+
+        function showArenaRefereeInvite() {
+            const room = arenaCloud?.temporaryRoom;
+            if (!room?.invite || room.expiresAt <= Date.now()) return;
+            const url = new URL('referee.html', location.href);
+            url.hash = 'invite=' + room.invite;
+            const link = document.getElementById('arenaInviteUrl');
+            link.href = link.textContent = url.href;
+            const qr = document.getElementById('arenaInviteQr');
+            const status = document.getElementById('arenaInviteStatus');
+            qr.replaceChildren();
+            status.textContent = '';
+            try {
+                if (typeof QRCode !== 'function') throw new Error('QR Code unavailable');
+                new QRCode(qr, { text:url.href, width:200, height:200 });
+            } catch {
+                status.textContent = 'QR Code 暫時無法顯示，可以複製網址。';
+            }
+            document.getElementById('arenaRefereeInviteDialog').showModal();
+        }
+
+        async function copyArenaRefereeInvite() {
+            const status = document.getElementById('arenaInviteStatus');
+            try {
+                await navigator.clipboard.writeText(document.getElementById('arenaInviteUrl').href);
+                status.textContent = '已複製邀請網址';
+            } catch {
+                status.textContent = '請長按或選取上方網址複製。';
+            }
         }
 
         async function setArenaRefereeCode(enabled) {
@@ -1049,10 +1098,13 @@
                 if (bracketData.rounds?.length && !bracketData.refereeEpoch) {
                     await saveAllToStorage();
                 }
-                const code = ArenaRefereeRelay.random();
-                const room = await ArenaRefereeRelay.open(cloud.root, code);
+                const code = ArenaRefereeRelay.numericCode();
+                const expiresAt = arenaRefereeExpiry();
+                const invite = ArenaRefereeRelay.random(24);
+                const room = await ArenaRefereeRelay.open(cloud.root, invite, code);
                 if (arenaCloud !== cloud) return;
-                room.expiresAt = arenaRefereeExpiry();
+                room.invite = invite;
+                room.expiresAt = expiresAt;
                 room.commands = room.ref.child('requests');
                 room.publish = Promise.resolve();
                 room.queue = Promise.resolve();
@@ -1071,7 +1123,7 @@
                 room.timer = setTimeout(() => {
                     if (cloud.temporaryRoom === room) setTemporaryRefereeCode(cloud, false);
                 }, room.expiresAt - Date.now());
-                status.textContent = '裁判接收中，請保持主控頁開啟';
+                status.textContent = '裁判接收中，請保持主控頁開啟並分享專用邀請';
                 renderArenaRefereeCode({code, expiresAt:room.expiresAt}, true);
             } catch (error) {
                 stopTemporaryReferees(cloud);

@@ -12,9 +12,17 @@ const ArenaRefereeRelay = (() => {
     const bytes = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
     const random = (size = 16) => Array.from(crypto.getRandomValues(new Uint8Array(size)), byte => alphabet[byte & 31]).join('');
 
-    async function open(root, code) {
-        if (!/^[A-HJ-NP-Z2-9]{16}$/.test(code)) throw new Error('invalid-code');
-        const [name, material] = await Promise.all([digest('a7-room:' + code), digest('a7-key:' + code)]);
+    function numericCode() {
+        const sample = new Uint32Array(1);
+        do { crypto.getRandomValues(sample); } while (sample[0] >= 4294000000);
+        return String(sample[0] % 1000000).padStart(6, '0');
+    }
+
+    const validInvite = value => /^[A-HJ-NP-Z2-9]{24}$/.test(value);
+    async function open(root, invite, code) {
+        if (!validInvite(invite) || !/^\d{6}$/.test(code)) throw new Error('invalid-code');
+        const secret = invite + ':' + code;
+        const [name, material] = await Promise.all([digest('a7-room-v2:' + secret), digest('a7-key-v2:' + secret)]);
         const room = Array.from(new Uint8Array(name), byte => byte.toString(16).padStart(2, '0')).join('');
         const key = await crypto.subtle.importKey('raw', material, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
         return {
@@ -37,5 +45,5 @@ const ArenaRefereeRelay = (() => {
             }
         };
     }
-    return { random, open };
+    return { random, numericCode, validInvite, open };
 })();

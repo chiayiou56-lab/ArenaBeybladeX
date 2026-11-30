@@ -37,11 +37,11 @@
       <button id="share" type="button">QR Code／分享網址</button>
     </div>
     <form id="codeForm" class="toolbar">
-      <label for="refereeCode">當天裁判碼</label>
-      <input id="refereeCode" type="text" placeholder="ABCD-EFGH-JKLM-NPQR" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="19" required>
+      <label for="refereeCode">裁判碼</label>
+      <input id="refereeCode" type="text" inputmode="numeric" placeholder="六位數字" autocomplete="off" spellcheck="false" maxlength="6" required>
       <button id="join" class="primary" type="submit">進入裁判台</button>
     </form>
-    <p id="status" role="status" class="muted">請向主控索取當天裁判碼。</p>
+    <p id="status" role="status" class="muted">請開啟主控分享的專用邀請，再輸入 6 位數字。</p>
     <div id="schedule"></div>
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
@@ -65,6 +65,7 @@
       appId: '1:668262487593:web:4469c185f7c625cde12e38'
     };
     const $ = id => document.getElementById(id);
+    const getInvitation = () => new URLSearchParams(location.hash.slice(1)).get('invite') || '';
     function element(tag, text, className) {
       const node = document.createElement(tag);
       if (text) node.textContent = text;
@@ -89,15 +90,24 @@
     }
     async function joinReferee(event) {
       event.preventDefault();
-      const code = $('refereeCode').value.toUpperCase().replace(/[\s-]/g,'');
-      if (!/^[A-HJ-NP-Z2-9]{16}$/.test(code)) {
-        $('status').textContent = '請輸入主控提供的 16 碼裁判碼。';
+      const invite = getInvitation();
+      const code = $('refereeCode').value.trim();
+      if (typeof ArenaRefereeRelay === 'undefined') {
+        $('status').textContent = '裁判連線模組未載入，請重新整理。';
+        return;
+      }
+      if (!ArenaRefereeRelay.validInvite(invite)) {
+        $('status').textContent = '請先開啟主控分享的專用邀請網址，或掃描主控台的 QR Code。';
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        $('status').textContent = '請輸入主控提供的 6 位數字。';
         return;
       }
       $('join').disabled = true;
       $('status').textContent = '正在連線到主控台…';
       try {
-        const relay = await ArenaRefereeRelay.open(root, code);
+        const relay = await ArenaRefereeRelay.open(root, invite, code);
         const state = relay.ref.child('state');
         const first = await state.once('value');
         const session = await relay.unpack(first.val(), 'state');
@@ -112,7 +122,7 @@
         $('refereeCode').value = '';
         $('codeForm').hidden = true;
         $('logout').hidden = false;
-        expiryTimer = setTimeout(() => clearRefereeSession('當天裁判碼已到期。'), session.expiresAt - Date.now());
+        expiryTimer = setTimeout(() => clearRefereeSession('裁判碼已到期，請向主控索取新邀請及裁判碼。'), session.expiresAt - Date.now());
         let version = 0;
         state.on('value', async snapshot => {
           const current = ++version;
@@ -260,8 +270,10 @@
     $('codeForm').onsubmit = joinReferee;
     $('logout').onclick = () => clearRefereeSession('已離開裁判台。');
     $('closeScore').onclick = () => $('scoreDialog').close();
-    const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
     $('share').onclick = () => {
+      const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
+      const invite = getInvitation();
+      if (typeof ArenaRefereeRelay !== 'undefined' && ArenaRefereeRelay.validInvite(invite)) shareURL.hash = 'invite=' + invite;
       const url = location.protocol === 'file:' ? 'https://arena-beybladex.vercel.app/referee.html' : shareURL.href;
       $('shareUrl').textContent = url;
       $('shareStatus').textContent = '';
