@@ -63,6 +63,7 @@
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
     <div class="heading"><h2 id="scoreTitle">對戰計分</h2><button id="closeScore" type="button">關閉</button></div>
+    <div class="toolbar"><button id="cancelStart" type="button">取消開打</button><small id="cancelStartHint"></small></div>
     <div id="sides" class="sides"></div>
     <p id="scoreStatus" role="status" class="muted"></p>
   </dialog>
@@ -152,11 +153,13 @@
             if (data.expiresAt <= Date.now()) throw new Error('expired');
             bracket = data.bracket;
             finals = data.finals;
-            if (active?.selection.stage === 'D' && !busy) {
+            if (active && !busy) {
               const selection = active.selection;
-              const match = finals?.matches?.[selection.match];
-              if (finals?.epoch !== selection.epoch || match?.p1?.id !== selection.p1 ||
-                  match?.p2?.id !== selection.p2 || match?.refereeUid !== user.uid) {
+              const isFinal = selection.stage === 'D';
+              const match = isFinal ? finals?.matches?.[selection.match] : bracket?.rounds?.[selection.round]?.[selection.match];
+              const epoch = isFinal ? finals?.epoch : bracket?.refereeEpoch;
+              if (epoch !== selection.epoch || match?.p1?.id !== selection.p1 ||
+                  match?.p2?.id !== selection.p2 || match?.refereeUid !== user.uid || !match?.playing) {
                 if ($('scoreDialog').open) $('scoreDialog').close();
                 active = null;
               }
@@ -215,7 +218,7 @@
                 station, sequence:match.stationSequence };
               if (!match.playing && !await submit(selection, 'start')) return;
               if (!user) return;
-              active = { selection, players:[match.p1.name,match.p2.name], scores:[match.score1 || 0,match.score2 || 0], faults:[0,0] };
+              active = loadRefereeDraft(selection, match);
               renderMatchLabel($('scoreTitle'), r, match);
               $('scoreStatus').textContent = '';
               renderScores();
@@ -272,7 +275,7 @@
             const selection = {stage:'D', epoch:finals.epoch, match:index, p1:match.p1.id, p2:match.p2.id, station:match.station};
             if (!match.playing && !await submit(selection,'start')) return;
             if (!user || finals?.epoch !== selection.epoch) return;
-            active = {selection,players:[match.p1.name,match.p2.name],scores:[match.score1 || 0,match.score2 || 0],faults:[0,0]};
+            active = loadRefereeDraft(selection, match);
             renderFinalsMatchLabel($('scoreTitle'),match);
             $('scoreStatus').textContent = '';
             renderScores();
@@ -323,8 +326,48 @@
         renderScores();
       }
     }
+    function refereeDraftKey(selection) {
+      return 'a7_referee_draft:' + JSON.stringify([selection.stage || 'C',selection.epoch,
+        selection.round,selection.match,selection.p1,selection.p2]);
+    }
+
+    function loadRefereeDraft(selection, match) {
+      const key = refereeDraftKey(selection);
+      let draft;
+      if (match.playing && match.hasRecord) {
+        try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
+      } else sessionStorage.removeItem(key);
+      return { selection,key,players:[match.p1.name,match.p2.name],recorded:!!match.hasRecord,
+        scores:draft?.scores || [match.score1 || 0,match.score2 || 0],faults:draft?.faults || [0,0] };
+    }
+
+    async function recordRefereeAction(change) {
+      const match = active;
+      if (!match || busy) return;
+      if (!match.recorded) {
+        if (!await submit(match.selection,'touch') || active !== match) return;
+        match.recorded = true;
+      }
+      change(match);
+      sessionStorage.setItem(match.key,JSON.stringify({scores:match.scores,faults:match.faults}));
+      renderScores();
+    }
+
+    async function cancelRefereeStart() {
+      const match = active;
+      if (!match || busy || match.recorded || !confirm('確定取消開打？此場會回到待開打，並釋放台位。')) return;
+      if (await submit(match.selection,'cancel')) {
+        sessionStorage.removeItem(match.key);
+        if ($('scoreDialog').open) $('scoreDialog').close();
+        active = null;
+        $('status').textContent = '已取消開打，台位已釋放';
+      }
+    }
+
     function renderScores() {
       if (!active) return;
+      $('cancelStart').disabled = busy || active.recorded;
+      $('cancelStartHint').textContent = active.recorded ? '已有計分或失誤紀錄，請由主控處理。' : '';
       const sides = $('sides');
       sides.replaceChildren();
       for (const side of [0,1]) {
@@ -340,22 +383,26 @@
           controls.append(button);
         };
         for (const value of [1,2,3,-1]) control((value > 0 ? '+' : '') + value, () => {
-          active.scores[side] = Math.min(999, Math.max(0,active.scores[side]+value));
-          if (value > 0) active.faults = [0,0];
-          renderScores();
+          const score = Math.min(999, Math.max(0,active.scores[side]+value));
+          if (score === active.scores[side]) return;
+          return recordRefereeAction(match => {
+            match.scores[side] = score;
+            if (value > 0) match.faults = [0,0];
+          });
         });
-        control('記失誤', () => {
-          if (++active.faults[side] === 2) {
-            active.scores[1-side] = Math.min(999,active.scores[1-side]+1);
-            active.faults = [0,0];
+        control('記失誤', () => recordRefereeAction(match => {
+          if (++match.faults[side] === 2) {
+            match.scores[1-side] = Math.min(999,match.scores[1-side]+1);
+            match.faults = [0,0];
           }
-          renderScores();
-        });
+        }));
         control('確認此方獲勝', async () => {
           const finalsMatch = active.selection.stage === 'D';
           if (!confirm(`確認由 ${active.players[side]} 獲勝？${finalsMatch ? '決賽結果會立即更新。' : '結果會立即晉級。'}`)) return;
-          if (await submit(active.selection,'finish',active.scores,side+1) && $('scoreDialog').open) {
-            $('scoreDialog').close();
+          const match = active;
+          if (await submit(match.selection,'finish',match.scores,side+1)) {
+            sessionStorage.removeItem(match.key);
+            if ($('scoreDialog').open) $('scoreDialog').close();
             active = null;
             $('status').textContent = finalsMatch ? '決賽結果已確認' : '已確認勝者並晉級';
           }
@@ -369,6 +416,7 @@
     $('codeForm').onsubmit = joinReferee;
     $('logout').onclick = () => clearRefereeSession('已離開裁判台。');
     $('closeScore').onclick = () => $('scoreDialog').close();
+    $('cancelStart').onclick = cancelRefereeStart;
     $('share').onclick = () => {
       const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
       const invite = getInvitation();

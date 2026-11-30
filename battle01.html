@@ -996,12 +996,87 @@
             }
         }
 
+        function releaseArenaRefereeMatch(match, playingKey) {
+            delete match[playingKey];
+            delete match.refereeUid;
+            delete match.refereeScored;
+        }
+
+        function refereeMatchHasRecord(match, stage) {
+            return !!(match.refereeScored || (stage === 'D' ? match.s1 || match.s2
+                : match.score1 || match.score2 || match.fault1 || match.fault2));
+        }
+
+        function updateArenaRefereeProgress(match, request, stage) {
+            const playingKey = stage === 'D' ? 'refereePlaying' : 'playing';
+            if (!match[playingKey] || match.refereeUid !== request.uid) {
+                return {ok:false,message:'只有原本開打的裁判可以操作這場'};
+            }
+            if (request.kind === 'touch') {
+                match.refereeScored = true;
+                return {ok:true,message:''};
+            }
+            if (refereeMatchHasRecord(match, stage)) {
+                return {ok:false,message:'已有計分或失誤紀錄，請由主控處理'};
+            }
+            releaseArenaRefereeMatch(match, playingKey);
+            return {ok:true,message:'已取消開打，台位已釋放'};
+        }
+
+        function cancelHostMatch(data, stage, r, index, expected) {
+            const tournament = data?.tournament;
+            const bracket = tournament?.bracketData;
+            const match = stage === 'D' ? tournament?.top3Data?.matches?.[index] : bracket?.rounds?.[r]?.[index];
+            const playingKey = stage === 'D' ? 'refereePlaying' : 'playing';
+            if (!match?.[playingKey] || match.winner || match.winnerId != null ||
+                match.p1?.id !== expected.p1 || match.p2?.id !== expected.p2 || match.refereeUid !== expected.uid) return;
+            releaseArenaRefereeMatch(match, playingKey);
+            if (stage === 'C' && normalizePublicSettings(tournament.publicSettings).c && data.public) {
+                data.public.bracketData = publicArenaBracket(bracket);
+            }
+            return data;
+        }
+
+        function makeHostCancelButton(stage, r, index, match) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ml-2 rounded border border-bey-border px-2 py-1 text-xs text-bey-accent';
+            button.textContent = '取消開打';
+            button.onclick = async event => {
+                event.stopPropagation();
+                const note = refereeMatchHasRecord(match, stage) ? '\n已儲存的比分與失誤會保留；裁判尚未送出的分數請先記下。' : '';
+                if (!confirm('確定取消此場開打並釋放台位？' + note)) return;
+                button.disabled = true;
+                try {
+                    const expected = {p1:match.p1?.id,p2:match.p2?.id,uid:match.refereeUid};
+                    if (isCloudConnected && arenaCloud) {
+                        const result = await arenaCloud.root.transaction(
+                            data => cancelHostMatch(data,stage,r,index,expected), undefined, false);
+                        if (!result.committed) { showToast('場次狀態已變更，請重新選擇'); return; }
+                    } else {
+                        if (!cancelHostMatch({tournament:{bracketData,top3Data}},stage,r,index,expected)) return;
+                        saveAllToStorage(false);
+                    }
+                    if (stage === 'D') renderTop3Section();
+                    else renderBracketTree();
+                    showToast('已取消開打，台位已釋放');
+                } catch (error) {
+                    console.error(error);
+                    showToast('取消失敗，請確認雲端連線後重試');
+                } finally {
+                    button.disabled = false;
+                }
+            };
+            return button;
+        }
+
         function applyArenaRefereeRequest(data, request, authorized) {
             if (request.stage === 'D') return applyFinalsRefereeRequest(data, request, authorized);
             const tournament = data.tournament;
             const bracket = tournament?.bracketData;
             const match = bracket?.rounds?.[request.round]?.[request.match];
             let error = '';
+            let message = request.kind === 'start' ? '已開打' : '已確認勝者並晉級';
             const recent = Number.isFinite(request.at) && Math.abs(Date.now() - request.at) <= 90000;
             const sameMatch = bracket?.refereeEpoch && bracket.refereeEpoch === request.epoch &&
                 cPlayable(match) && match.p1.id === request.p1 && match.p2.id === request.p2 &&
@@ -1019,6 +1094,10 @@
                     match.playing = true;
                     match.refereeUid = request.uid;
                 }
+            } else if (request.kind === 'cancel' || request.kind === 'touch') {
+                const result = updateArenaRefereeProgress(match, request, 'C');
+                if (result.ok) message = result.message;
+                else error = result.message;
             } else if (request.kind === 'finish' && match.playing && match.refereeUid === request.uid &&
                 [1, 2].includes(request.winner) &&
                 [request.score1, request.score2].every(score => Number.isInteger(score) && score >= 0 && score <= 999)) {
@@ -1026,8 +1105,7 @@
                 match.score2 = request.score2;
                 match.fault1 = match.fault2 = 0;
                 match.winner = match[`p${request.winner}`];
-                delete match.playing;
-                delete match.refereeUid;
+                releaseArenaRefereeMatch(match, 'playing');
                 const localBracket = bracketData;
                 try {
                     bracketData = bracket;
@@ -1044,7 +1122,7 @@
                 if (data.public.cOpen) data.public.bracketData = publicArenaBracket(bracket);
                 else delete data.public.bracketData;
             }
-            return {ok: !error, message: error || (request.kind === 'start' ? '已開打' : '已確認勝者並晉級')};
+            return {ok: !error, message: error || message};
         }
 
         function applyFinalsRefereeRequest(data, request, authorized) {
@@ -1071,6 +1149,9 @@
                 match.refereeUid = request.uid;
                 return {ok:true,message:'決賽已開打'};
             }
+            if (request.kind === 'cancel' || request.kind === 'touch') {
+                return updateArenaRefereeProgress(match, request, 'D');
+            }
             if (request.kind !== 'finish' || !match.refereePlaying || match.refereeUid !== request.uid ||
                 ![1,2].includes(request.winner) || ![request.score1,request.score2].every(
                     score => Number.isInteger(score) && score >= 0 && score <= 999)) {
@@ -1079,8 +1160,7 @@
             match.s1 = request.score1;
             match.s2 = request.score2;
             match.winnerId = match[`p${request.winner}`].id;
-            delete match.refereePlaying;
-            delete match.refereeUid;
+            releaseArenaRefereeMatch(match, 'refereePlaying');
             syncFourKnockout(finals);
             data.public ||= {};
             data.public.dOpen = tournament.publicSettings?.d === true;
@@ -1091,7 +1171,7 @@
 
         function publicArenaFinals(finals) {
             const {refereeOpen, refereeEpoch, ...published} = finals;
-            published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, ...match}) => match);
+            published.matches = (finals.matches || []).map(({refereeUid, refereePlaying, refereeScored, ...match}) => match);
             return published;
         }
 
@@ -1127,7 +1207,7 @@
                 p2:match.p2 && {id:match.p2.id,name:match.p2.name},
                 winner:match.winner && {id:match.winner.id,name:match.winner.name},
                 station:match.station, stationSequence:match.stationSequence, playing:match.playing,
-                refereeUid:match.refereeUid, score1:match.score1, score2:match.score2
+                refereeUid:match.refereeUid, hasRecord:refereeMatchHasRecord(match, 'C'), score1:match.score1, score2:match.score2
             })));
             const finals = top3Data.refereeOpen ? {
                 epoch:top3Data.refereeEpoch,
@@ -1136,6 +1216,7 @@
                     p1:match.p1 && {id:match.p1.id,name:match.p1.name},
                     p2:match.p2 && {id:match.p2.id,name:match.p2.name},
                     station:finalsRefereeStation(match), playing:match.refereePlaying, refereeUid:match.refereeUid,
+                    hasRecord:refereeMatchHasRecord(match, 'D'),
                     score1:match.s1, score2:match.s2, winnerId:match.winnerId
                 }))
             } : null;
@@ -1219,7 +1300,7 @@
             let request;
             try { request = await room.unpack(snapshot.val(), 'request:' + id); }
             catch { return; }
-            if (!validRefereeIdentity(request?.uid) || !['start','finish'].includes(request.kind)) return;
+            if (!validRefereeIdentity(request?.uid) || !['start','finish','touch','cancel'].includes(request.kind)) return;
             let reply = {ok:false,message:'尚未建立賽程'};
             const tx = await cloud.root.transaction(data => {
                 if (!data?.tournament || cloud.temporaryRoom !== room || room.expiresAt <= Date.now()) return;
@@ -1364,7 +1445,7 @@
         function publicArenaBracket(bracket) {
             const { refereeEpoch, ...publicBracket } = bracket;
             publicBracket.rounds = (bracket.rounds || []).map(round =>
-                round.map(({ refereeUid, ...match }) => match));
+                round.map(({ refereeUid, refereeScored, ...match }) => match));
             return publicBracket;
         }
 
@@ -1895,8 +1976,7 @@
         function resetCResult(match) {
             match.score1 = match.score2 = match.fault1 = match.fault2 = 0;
             match.winner = null;
-            delete match.playing;
-            delete match.refereeUid;
+            releaseArenaRefereeMatch(match, 'playing');
         }
 
         function makeCMatch(p1, p2, seed1 = '-', seed2 = '-') {
@@ -2050,7 +2130,8 @@
 
         function cMatchSnapshot(match) {
             return JSON.stringify([match.p1?.id, match.p2?.id, match.score1 || 0, match.score2 || 0,
-                match.fault1 || 0, match.fault2 || 0, match.winner?.id, match.station, !!match.playing]);
+                match.fault1 || 0, match.fault2 || 0, match.winner?.id, match.station, !!match.playing,
+                match.refereeUid, !!match.refereeScored]);
         }
 
         function cStationGames() {
@@ -2235,6 +2316,7 @@
                     if (m.playing || (m.winner && cPlayable(m))) {
                         matchLabel.append(m.playing ? ' · 比賽中' : ' · 已結束');
                     }
+                    if (m.playing && m.refereeUid) matchLabel.append(makeHostCancelButton('C', rIdx, mIdx, m));
                     matchCard.prepend(matchLabel);
                     matchesDiv.appendChild(matchCard);
                 });
@@ -2248,6 +2330,10 @@
             cSidesSwapped = false;
             const m = bracketData.rounds?.[rIdx]?.[mIdx];
             if (!m) return;
+            if (m.playing && m.refereeUid) {
+                showToast('裁判正在計分。需接管時，請先取消開打。');
+                return;
+            }
             if (!isCEntrant(m.p1) || !isCEntrant(m.p2)) {
                 showToast(isByePlayer(m.p1) || isByePlayer(m.p2) ? '輪空場次自動晉級' : '雙方選手就位後即可計分');
                 return;
@@ -2352,8 +2438,7 @@
             } else {
                 m.winner = m.p2;
             }
-            delete m.playing;
-            delete m.refereeUid;
+            releaseArenaRefereeMatch(m, 'playing');
             closeMatchModal();
             showToast('已確認勝者並晉級！');
         }
@@ -2451,8 +2536,7 @@
             top3Data.refereeEpoch = makeRefereeEpoch();
             if (!top3Data.refereeOpen) {
                 for (const match of top3Data.matches) {
-                    delete match.refereePlaying;
-                    delete match.refereeUid;
+                    releaseArenaRefereeMatch(match, 'refereePlaying');
                 }
             }
             saveAllToStorage();
@@ -2490,7 +2574,11 @@
                     select.add(new Option(name, station, false, station === finalsRefereeStation(match))));
                 select.onchange = () => assignFinalsRefereeStation(index, select.value);
                 label.append(select);
-                list.append(label);
+                const item = document.createElement('div');
+                item.className = 'flex flex-wrap items-center gap-1';
+                item.append(label);
+                if (match.refereePlaying) item.append(makeHostCancelButton('D', 0, index, match));
+                list.append(item);
             }
         }
 
@@ -2631,8 +2719,7 @@
                 if (oldKey !== newKey) {
                     m.p1 = pair[0]; m.p2 = pair[1];
                     m.s1 = 0; m.s2 = 0; m.winnerId = null;
-                    delete m.refereePlaying;
-                    delete m.refereeUid;
+                    releaseArenaRefereeMatch(m, 'refereePlaying');
                 }
             });
         }
@@ -2677,7 +2764,7 @@
             dSidesSwapped = false;
             activeDModalIdx = idx;
             const m = top3Data.matches[idx];
-            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先停止裁判計分。'); return; }
+            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先取消開打。'); return; }
             if (!m?.p1 || !m?.p2) { showToast('請先完成兩場準決賽'); return; }
             document.getElementById('modalDMatchTitle').innerText = top3Data.format === 'four_knockout' ? ['準決賽 ①','準決賽 ②','冠亞軍決定戰','季殿軍決定戰'][idx] : `循環對戰 G${idx + 1} 計分`;
             document.getElementById('modalDP1Name').innerText = m.p1.name;
@@ -2761,7 +2848,7 @@
 
         function addDMatchInlineScore(mIdx, playerNum, val) {
             const m = top3Data.matches[mIdx];
-            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先停止裁判計分。'); return; }
+            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先取消開打。'); return; }
             if (playerNum === 1) {
                 m.s1 = Math.max(0, (m.s1 || 0) + val);
             } else {
@@ -2778,7 +2865,7 @@
 
         function quickSetDWinner(mIdx, playerNum) {
             const m = top3Data.matches[mIdx];
-            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先停止裁判計分。'); return; }
+            if (m?.refereePlaying) { showToast('裁判正在計分。需接管時，請先取消開打。'); return; }
             if (playerNum === 1) m.winnerId = m.p1.id;
             else m.winnerId = m.p2.id;
             syncFourKnockout();
