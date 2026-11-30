@@ -381,7 +381,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
+                    <a id="openArenaReferee" href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
                     <button type="button" hidden onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
                     <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">比賽模式：主控登入暫停</span>
                 </div>
@@ -930,6 +930,7 @@
             document.getElementById('makeRefereeCode').disabled = !ready;
             document.getElementById('revokeRefereeCode').disabled = !ready || !active;
             document.getElementById('shareRefereeInvite').disabled = !ready || !active || !arenaCloud?.temporaryRoom?.invite;
+            document.getElementById('openArenaReferee').href = arenaRefereeInviteUrl() || 'referee.html';
             if (!active && document.getElementById('arenaRefereeInviteDialog').open) {
                 document.getElementById('arenaRefereeInviteDialog').close();
             }
@@ -945,20 +946,26 @@
             return now + 6 * 3600000;
         }
 
-        function showArenaRefereeInvite() {
+        function arenaRefereeInviteUrl() {
             const room = arenaCloud?.temporaryRoom;
-            if (!room?.invite || room.expiresAt <= Date.now()) return;
+            if (!room?.invite || room.expiresAt <= Date.now()) return '';
             const url = new URL('referee.html', location.href);
             url.hash = 'invite=' + room.invite;
+            return url.href;
+        }
+
+        function showArenaRefereeInvite() {
+            const url = arenaRefereeInviteUrl();
+            if (!url) return;
             const link = document.getElementById('arenaInviteUrl');
-            link.href = link.textContent = url.href;
+            link.href = link.textContent = url;
             const qr = document.getElementById('arenaInviteQr');
             const status = document.getElementById('arenaInviteStatus');
             qr.replaceChildren();
             status.textContent = '';
             try {
                 if (typeof QRCode !== 'function') throw new Error('QR Code unavailable');
-                new QRCode(qr, { text:url.href, width:200, height:200 });
+                new QRCode(qr, { text:url, width:200, height:200 });
             } catch {
                 status.textContent = 'QR Code 暫時無法顯示，可以複製網址。';
             }
