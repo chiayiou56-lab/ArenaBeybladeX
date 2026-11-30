@@ -2,99 +2,38 @@
   "rules": {
     "a7ArenaAccess": {
       "$uid": {
-        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid === $uid",
         ".write": false
       }
     },
     "a7Arena": {
-      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('a7ArenaAccess').child(auth.uid).val() === 'host'",
-      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('a7ArenaAccess').child(auth.uid).val() === 'host'",
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('a7ArenaAccess').child(auth.uid).val() === 'host'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('a7ArenaAccess').child(auth.uid).val() === 'host'",
       "public": {
         ".read": true
       },
-      "tournament": {
-        "bracketData": {
-          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('a7Arena/refereeGate').child('expiresAt').val() > now && root.child('a7Arena/refereeGate').child('code').isString() && root.child('a7Arena/refereeGrants').child(auth.uid).val() === root.child('a7Arena/refereeGate').child('code').val()"
-        }
-      },
-      "refereeReceipts": {
-        "$uid": {
-          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid"
-        }
-      },
-      "refereeInbox": {
-        "$id": {
-          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && root.child('a7Arena/refereeGate').child('expiresAt').val() > now && root.child('a7Arena/refereeGate').child('code').isString() && root.child('a7Arena/refereeGrants').child(auth.uid).val() === root.child('a7Arena/refereeGate').child('code').val() && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('gateRevision').val() === root.child('a7Arena/refereeGate').child('revision').val() && newData.child('at').val() >= now - 5000 && newData.child('at').val() <= now + 5000 && newData.child('epoch').val() === root.child('a7Arena/tournament/bracketData/refereeEpoch').val()",
-          ".validate": "newData.hasChildren(['uid','gateRevision','epoch','round','match','p1','p2','station','sequence','kind','winner','score1','score2','at'])",
-          "uid": {
-            ".validate": "newData.isString() && newData.val().length <= 128"
+      "refereeTemporary": {
+        "$room": {
+          "state": {
+            ".read": "$room.matches(/^[a-f0-9]{64}$/)"
           },
-          "epoch": {
-            ".validate": "newData.isString() && newData.val().length <= 128"
+          "requests": {
+            "$id": {
+              ".write": "$room.matches(/^[a-f0-9]{64}$/) && $id.matches(/^[A-Za-z0-9_-]{20}$/) && root.child('a7Arena').child('refereeTemporary').child($room).child('state').exists() && !data.exists() && newData.isString() && newData.val().length <= 4096"
+            }
           },
-          "round": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() < 16"
-          },
-          "match": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() < 128"
-          },
-          "p1": {
-            ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 128)"
-          },
-          "p2": {
-            ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 128)"
-          },
-          "station": {
-            ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
-          },
-          "sequence": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1"
-          },
-          "kind": {
-            ".validate": "newData.val() === 'start' || newData.val() === 'finish'"
-          },
-          "winner": {
-            ".validate": "newData.parent().child('kind').val() === 'start' ? newData.val() === 0 : newData.val() === 1 || newData.val() === 2"
-          },
-          "score1": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 999"
-          },
-          "score2": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 999"
-          },
-          "at": {
-            ".validate": "newData.isNumber()"
-          },
-          "$other": {
-            ".validate": false
-          },
-          "gateRevision": {
-            ".validate": "newData.isString() && newData.val().length <= 128"
+          "replies": {
+            "$id": {
+              ".read": "$room.matches(/^[a-f0-9]{64}$/) && $id.matches(/^[A-Za-z0-9_-]{20}$/)",
+              ".write": "$room.matches(/^[a-f0-9]{64}$/) && $id.matches(/^[A-Za-z0-9_-]{20}$/) && data.exists() && !newData.exists()"
+            }
           }
         }
-      },
-      "refereeAccess": {
-        ".read": true
-      },
-      "refereeGrants": {
-        "$uid": {
-          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && root.child('a7Arena/refereeGate').child('expiresAt').val() > now && newData.isString() && newData.val() === root.child('a7Arena/refereeGate').child('code').val()"
-        }
       }
     },
-    "beytoolsAccess": {
-      "$uid": {
-        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.uid === $uid",
-        ".write": false
-      }
-    },
-    "beybladeTournamentData": {
-      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('beytoolsAccess').child(auth.uid).val() === 'host'",
-      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('beytoolsAccess').child(auth.uid).val() === 'host'"
-    },
-    "beybladePublicData": {
-      ".read": true,
-      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('beytoolsAccess').child(auth.uid).val() === 'host'"
+    "$path": {
+      ".read": "$path !== 'a7Arena' && $path !== 'a7ArenaAccess'",
+      ".write": "$path !== 'a7Arena' && $path !== 'a7ArenaAccess'"
     }
   }
 }

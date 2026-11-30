@@ -172,7 +172,7 @@
                 <!-- Header Utilities -->
                 <div class="flex items-center space-x-2">
                     <button type="button" id="cloudToggle" onclick="toggleArenaCloud()" aria-label="雲端同步" aria-pressed="false" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">雲端：關</button>
-                    <button type="button" id="arenaGoogleLogin" hidden onclick="toggleArenaHostLogin()" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">Google 登入</button>
+                    <button type="button" id="arenaHostLogout" hidden onclick="signOutArenaHost()" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">主控登出</button>
                     <button aria-label="雲端設定" onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
                         <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">雲端設定</span>
                     </button>
@@ -204,7 +204,24 @@
     </header>
 
     <!-- Main Container Area -->
-    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6">
+    <section id="arenaHostLogin" class="w-full max-w-md mx-auto p-4 sm:p-6" aria-labelledby="arenaHostLoginTitle">
+        <form onsubmit="signInArenaHost(event)" class="space-y-4 rounded-2xl border border-bey-border bg-bey-card p-5">
+            <h1 id="arenaHostLoginTitle" class="text-xl font-bold">主控台登入</h1>
+            <label class="block">帳號
+                <input id="arenaHostUsername" autocomplete="username" autocapitalize="none" spellcheck="false" required class="mt-1 w-full rounded-lg border border-bey-border bg-bey-dark p-3" />
+            </label>
+            <label class="block">密碼
+                <input id="arenaHostPassword" type="password" autocomplete="current-password" required class="mt-1 w-full rounded-lg border border-bey-border bg-bey-dark p-3" />
+            </label>
+            <div class="flex flex-wrap gap-3">
+                <button id="arenaHostSubmit" type="submit" class="rounded-lg bg-bey-accent px-4 py-2 font-bold text-bey-dark">登入</button>
+                <button id="arenaHostReset" type="button" onclick="resetArenaHostPassword()" class="rounded-lg border border-bey-border px-4 py-2">忘記密碼</button>
+            </div>
+            <p id="arenaHostLoginStatus" role="status" class="text-sm text-neutral-300"></p>
+        </form>
+    </section>
+
+    <main id="arenaHostContent" class="hidden flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6">
 
         <!-- ==================== PAGE A: 選手名單與繳費管理 ==================== -->
         <section id="pageA" class="space-y-6">
@@ -702,6 +719,8 @@
 
         const temporaryMatchDay = true;
         const arenaCloudPath = 'a7Arena';
+        const arenaHostAlias = 'admin';
+        const arenaHostRecoveryEmail = 'chiayiou56@gmail.com';
         const defaultArenaFirebase = {
             apiKey: 'AIzaSyC--ACJtcLYPDukAiUFb5Ew1KLacynti7g',
             authDomain: 'fir-config-276df.firebaseapp.com',
@@ -752,13 +771,21 @@
                 arenaCloud = null;
             }
             isCloudConnected = false;
-            document.getElementById('arenaGoogleLogin').textContent = 'Google 登入';
-            document.getElementById('arenaRefereeStatus').textContent = '比賽模式：主控登入暫停';
+            renderArenaHostAccess(false);
+            document.getElementById('arenaHostLoginStatus').textContent = arenaCloudEnabled ? '' : '請先開啟雲端同步。';
+            document.getElementById('arenaRefereeStatus').textContent = '請先登入主控台';
             renderArenaRefereeCode(null, false);
             updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
             if (!arenaCloudEnabled) return;
             try {
                 const config = JSON.parse(cloudConfigText);
+                if (config.apiKey !== defaultArenaFirebase.apiKey ||
+                    config.authDomain !== defaultArenaFirebase.authDomain ||
+                    config.databaseURL !== defaultArenaFirebase.databaseURL) {
+                    document.getElementById('arenaHostLoginStatus').textContent = '請在雲端設定還原 A7 Arena 預設設定。';
+                    updateCloudStatusUI('error');
+                    return;
+                }
                 const app = firebase.initializeApp(config, `a7-arena-${session}`);
                 const root = app.database().ref(arenaCloudPath);
                 const tournament = root.child('tournament');
@@ -767,7 +794,7 @@
                 const subscribeTournament = () => {
                     tournament.off('value');
                     tournament.on('value', (snapshot) => {
-                    if (session !== arenaCloudSession) return;
+                    if (session !== arenaCloudSession || !cloud.hostAuthorized) return;
                     const cloudData = snapshot.val();
                     if (cloudData) {
                         const oldTarget = bracketData.target;
@@ -827,16 +854,32 @@
                     showToast('無法讀取 A7 Arena 雲端資料，請檢查權限或使用主控登入');
                     });
                 };
-                if (!temporaryMatchDay && typeof app.auth === 'function') {
-                    cloud.stopAuth = app.auth().onAuthStateChanged(user => {
-                        if (arenaCloud !== cloud) return;
-                        document.getElementById('arenaGoogleLogin').textContent = user ? 'Google 登出' : 'Google 登入';
+                cloud.stopAuth = app.auth().onAuthStateChanged(async user => {
+                    if (arenaCloud !== cloud) return;
+                    tournament.off('value');
+                    cloud.hostAuthorized = false;
+                    isCloudConnected = false;
+                    renderArenaHostAccess(false);
+                    if (!user) {
+                        updateCloudStatusUI('locked');
+                        return;
+                    }
+                    const status = document.getElementById('arenaHostLoginStatus');
+                    status.textContent = '確認主控權限中…';
+                    try {
+                        const role = (await app.database().ref(`a7ArenaAccess/${user.uid}`).once('value')).val();
+                        if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
+                        if (role !== 'host') throw new Error('host-not-authorized');
+                        cloud.hostAuthorized = true;
+                        renderArenaHostAccess(true);
+                        status.textContent = '';
                         subscribeTournament();
-                        connectArenaReferees(cloud, user);
-                    });
-                } else {
-                    subscribeTournament();
-                }
+                    } catch {
+                        if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
+                        await app.auth().signOut();
+                        status.textContent = '此帳號尚未取得 A7 Arena 主控權限。';
+                    }
+                });
             } catch (e) {
                 console.error('Firebase 連線失敗:', e);
                 isCloudConnected = false;
@@ -845,28 +888,74 @@
             }
         }
 
-        async function toggleArenaHostLogin() {
-            if (!arenaCloud?.app.auth?.().currentUser) return signInArenaHost();
+        function renderArenaHostAccess(authorized) {
+            document.getElementById('arenaHostContent').classList.toggle('hidden', !authorized);
+            document.getElementById('arenaHostLogin').classList.toggle('hidden', authorized);
+            document.getElementById('arenaHostLogout').hidden = !authorized;
+        }
+
+        async function signOutArenaHost() {
+            const cloud = arenaCloud;
+            if (!cloud) return;
             try {
-                await arenaCloud.app.auth().signOut();
+                stopTemporaryReferees(cloud);
+                await cloud.app.auth().signOut();
+                renderArenaRefereeCode(null, false);
+                for (const id of ['matchModal', 'dMatchModal', 'cloudModal']) {
+                    document.getElementById(id).classList.add('hidden');
+                }
+                activeModalRef = {rIdx:null,mIdx:null};
+                activeDModalIdx = activeDBaseline = null;
             } catch (error) {
-                console.error('Google 登出失敗', error);
-                showToast('Google 登出失敗，請稍後再試');
+                showToast('主控登出失敗，請稍後再試');
             }
         }
 
-        async function signInArenaHost() {
-            if (!arenaCloud?.app.auth) {
-                showToast('請先開啟雲端同步');
+        async function signInArenaHost(event) {
+            event.preventDefault();
+            const cloud = arenaCloud;
+            const status = document.getElementById('arenaHostLoginStatus');
+            if (!cloud) {
+                status.textContent = '請先開啟雲端同步並確認設定。';
                 return;
             }
+            const username = document.getElementById('arenaHostUsername').value.trim();
+            const password = document.getElementById('arenaHostPassword');
+            const submit = document.getElementById('arenaHostSubmit');
+            if (username !== arenaHostAlias) {
+                status.textContent = '帳號或密碼不正確。';
+                return;
+            }
+            submit.disabled = true;
+            status.textContent = '登入中…';
             try {
-                const provider = new firebase.auth.GoogleAuthProvider();
-                provider.setCustomParameters({ prompt: 'select_account' });
-                await arenaCloud.app.auth().signInWithPopup(provider);
+                const auth = cloud.app.auth();
+                await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+                await auth.signInWithEmailAndPassword(arenaHostRecoveryEmail, password.value);
             } catch (error) {
-                console.error('主控登入失敗', error);
-                showToast('主控登入失敗，請檢查登入設定');
+                status.textContent = ['auth/network-request-failed', 'auth/operation-not-allowed', 'auth/too-many-requests'].includes(error.code)
+                    ? '目前無法登入，請稍後再試或確認 Firebase 登入設定。' : '帳號或密碼不正確。';
+            } finally {
+                password.value = '';
+                submit.disabled = false;
+            }
+        }
+
+        async function resetArenaHostPassword() {
+            const cloud = arenaCloud;
+            const status = document.getElementById('arenaHostLoginStatus');
+            if (!cloud) { status.textContent = '請先開啟雲端同步。'; return; }
+            const button = document.getElementById('arenaHostReset');
+            button.disabled = true;
+            try {
+                const auth = cloud.app.auth();
+                auth.languageCode = 'zh-TW';
+                await auth.sendPasswordResetEmail(arenaHostRecoveryEmail);
+                status.textContent = '已送出重設申請，請查看管理員信箱。';
+            } catch {
+                status.textContent = '目前無法送出重設郵件，請稍後再試。';
+            } finally {
+                button.disabled = false;
             }
         }
 
@@ -1401,7 +1490,7 @@
             const badge = document.getElementById('cloud-status-badge');
             const status = document.getElementById('cloud-status-text');
             const toggle = document.getElementById('cloudToggle');
-            const labels = { off: '本機模式', connecting: '雲端連線中', connected: '雲端已連線', error: '雲端連線失敗' };
+            const labels = { off: '雲端關閉', locked: '等待主控登入', connecting: '雲端連線中', connected: '雲端已連線', error: '雲端連線失敗' };
             status.textContent = labels[state];
             badge.querySelector('i').className = state === 'connected'
                 ? 'fa-solid fa-cloud text-[10px]' : 'fa-solid fa-cloud-slash text-[10px]';
