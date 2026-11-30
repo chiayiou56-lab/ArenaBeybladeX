@@ -110,12 +110,11 @@ h2 { margin: 0; font-size: clamp(19px, 2.45vw, 31px); font-weight: 850; letter-s
 .match-tag[data-station="3"] { color: #a9dcce; border-color: currentColor; background: #273d39; }
 .player { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 5px; border-left: 3px solid #a1393b; font-size: clamp(13px, 1.46vw, 18px); font-weight: 750; }
 .player + .player { border-top: 1px solid #ffffff26; }
-.player.win { border-left-color: #f75151; }
+.player.win { background: #5b451e; color: #fff0ab; border-left-color: #ffdc61; border-radius: 4px; }
+.player.win .score { color: inherit; }
 .player-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .score { color: #fff; font-size: 1.13em; font-weight: 900; }
-.crown { font-size: .9em; margin-left: 2px; }
-.bracket-lines { position: absolute; inset: 0; pointer-events: none; }
-.bracket-line { position: absolute; background: #c9c4c2; }
+.crown { margin-inline-start: 5px; font-size: .78em; white-space: nowrap; }
 .empty { padding: 28px 12px; text-align: center; color: var(--muted); background: #202021; border: 1px dashed var(--line); border-radius: 9px; }
 .table-wrap { border: 1px solid #9c9998; border-radius: 9px; background: #252526; }
 table { width: 100%; min-width: 550px; border-collapse: collapse; }
@@ -176,11 +175,8 @@ const FIREBASE_CONFIG = {
 const DATA_PATH = 'a7Arena/public';
 const $=id=>document.getElementById(id);
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
-let stopBracketLines = () => {};
 function renderBracket(data) {
   const target=$('bracket');
-  stopBracketLines();
-  stopBracketLines=()=>{};
   target.replaceChildren();
   const rounds=Array.isArray(data?.rounds) ? data.rounds : [];
   target.style.setProperty('--round-count', rounds.length || 1);
@@ -189,7 +185,6 @@ function renderBracket(data) {
     return;
   }
 
-  const links=[];
   const stationInfo=rounds.map(round=>{
     const matches=Array.isArray(round) ? round : [];
     const info=matches.map(match=>{
@@ -206,7 +201,7 @@ function renderBracket(data) {
     const info=stationInfo[round]?.[index];
     return info?.station ? `第 ${info.station} 台・第 ${info.sequence} 場` : `籤位 ${index+1}`;
   };
-  const cards=rounds.map((round, ri) => {
+  rounds.forEach((round, ri) => {
     const col=el('div','round');
     col.append(el('div','round-title', ['第一輪','第二輪','第三輪'][ri] || `第 ${ri+1} 輪`));
     const matches=el('div','matches');
@@ -229,18 +224,15 @@ function renderBracket(data) {
         const source=match['source'+side];
         const playerName=player.id === 'TBD' && ri>0 && Number.isInteger(source)
           ? `第 ${ri} 輪${venueFor(ri-1,source)}勝者` : player.name || '待定';
-        row.append(el('span','player-name',playerName),el('span','score',match['score'+side] ?? 0));
+        const name=el('span','player-name',playerName);
         if (won) {
-          const crown=el('span','crown','👑');
-          crown.setAttribute('aria-label','勝者');
-          crown.setAttribute('role','img');
-          row.append(crown);
+          const mark=el('span','crown','👑 勝');
+          name.append(mark);
         }
+        row.append(name,el('span','score',match['score'+side] ?? 0));
         rows.append(row);
       }
       box.append(rows);
-      if (ri > 0) links.push({ to:box, fromRound:ri-1, channel:mi, channels:round.length,
-        from:[match.source1,match.source2].filter(Number.isInteger) });
       return box;
     });
     const display=nodes.flatMap((node,i)=>node ? [{node,...stationInfo[ri][i],index:i}] : []);
@@ -251,45 +243,11 @@ function renderBracket(data) {
     });
     col.append(matches);
     target.append(col);
-    return nodes;
   });
-
-  const overlay=el('div','bracket-lines');
-  overlay.setAttribute('aria-hidden','true');
-  target.append(overlay);
-  const draw=()=>{
-    const bounds=target.getBoundingClientRect();
-    const line=(x1,y1,x2,y2)=>{
-      const segment=el('span','bracket-line');
-      segment.style.cssText=`left:${Math.min(x1,x2)}px;top:${Math.min(y1,y2)}px;width:${Math.max(1,Math.abs(x2-x1))}px;height:${Math.max(1,Math.abs(y2-y1))}px`;
-      overlay.append(segment);
-    };
-    overlay.replaceChildren();
-    for (const {to,fromRound,from,channel,channels} of links) {
-      const inputs=from.map(i=>cards[fromRound]?.[i]).filter(Boolean).map(card=>card.getBoundingClientRect());
-      if (!inputs.length) continue;
-      const destination=to.getBoundingClientRect();
-      const entry=destination.left-bounds.left;
-      const exit=inputs[0].right-bounds.left;
-      const stem=exit+(entry-exit)*(channel+1)/(channels+1);
-      const center=rect=>(rect.top+rect.bottom)/2-bounds.top;
-      const ends=[...inputs.map(center),center(destination)];
-      inputs.forEach(input=>line(input.right-bounds.left,center(input),stem,center(input)));
-      line(stem,Math.min(...ends),stem,Math.max(...ends));
-      line(stem,center(destination),entry,center(destination));
-    }
-  };
-  draw();
-  if (typeof ResizeObserver !== 'undefined') {
-    const observer=new ResizeObserver(draw);
-    observer.observe(target);
-    stopBracketLines=()=>observer.disconnect();
-  }
 }
+
 function renderLeaderboard(data){const root=$('leaderboard');root.replaceChildren();const players=Array.isArray(data?.players)?data.players:[];const matches=Array.isArray(data?.matches)?data.matches:[];if(!players.length){root.className='empty';root.textContent='尚未建立決賽名單';return}const stats=players.map(p=>{let wins=0,losses=0,ptsFor=0,ptsAgainst=0,matchPoints=0;matches.forEach(m=>{const s1=Number(m.s1)||0,s2=Number(m.s2)||0;if(m.p1?.id===p.id){ptsFor+=s1;ptsAgainst+=s2;if(m.winnerId===p.id){wins++;matchPoints+=3}else if(m.winnerId)losses++}if(m.p2?.id===p.id){ptsFor+=s2;ptsAgainst+=s1;if(m.winnerId===p.id){wins++;matchPoints+=3}else if(m.winnerId)losses++}});return {...p,wins,losses,ptsFor,ptsDiff:ptsFor-ptsAgainst,matchPoints}});stats.sort((a,b)=>b.matchPoints-a.matchPoints||b.wins-a.wins||b.ptsDiff-a.ptsDiff||b.ptsFor-a.ptsFor);root.className='table-wrap';const table=el('table'),thead=el('thead'),head=el('tr');['名次','選手','積分','勝場','敗場','總得分','得失分差'].forEach(t=>head.append(el('th','',t)));thead.append(head);table.append(thead);const tbody=el('tbody');stats.forEach((p,i)=>{const tr=el('tr');const values=[i+1,p.name||'未命名',p.matchPoints,p.wins,p.losses,p.ptsFor,(p.ptsDiff>0?'+':'')+p.ptsDiff];values.forEach((v,j)=>tr.append(el('td',j===0?'rank '+(['gold','silver','bronze'][i]||''):'',v)));tbody.append(tr)});table.append(tbody);root.append(table)}
 function closeBracket(message) {
-  stopBracketLines();
-  stopBracketLines=()=>{};
   $('bracket').style.removeProperty('--round-count');
   $('bracket').replaceChildren(el('div','empty',message));
 }
