@@ -16,7 +16,14 @@
     small,.muted{color:#c9c4c2}.toolbar,.controls,.heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
     .toolbar{margin:12px 0}.heading{justify-content:space-between}.station{margin:14px 0;padding:12px;border:1px solid #58565a;border-radius:10px;background:#222225}
     .match{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #454448;overflow-wrap:anywhere}
-    .station h2{margin-bottom:8px}.label{font-size:13px;color:#ffe194;font-weight:750}
+    .station h2{margin-bottom:8px}.label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-bottom:3px;font-size:13px;color:#e2ddda;font-weight:750}
+    .round-tag{display:inline-block;padding:1px 6px;white-space:nowrap;border:1px solid var(--round-border);border-radius:5px;background:var(--round-bg);color:var(--round-text);font-size:12px;line-height:1.4}
+    .round-tag[data-tone="0"]{--round-bg:#243447;--round-border:#628cba;--round-text:#d1e7ff}
+    .round-tag[data-tone="1"]{--round-bg:#392c4e;--round-border:#9877c5;--round-text:#ead9ff}
+    .round-tag[data-tone="2"]{--round-bg:#45351e;--round-border:#c79952;--round-text:#ffe3aa}
+    .round-tag[data-tone="3"]{--round-bg:#253e37;--round-border:#699d86;--round-text:#c9f2df}
+    .round-tag[data-tone="4"]{--round-bg:#452d3a;--round-border:#ac748f;--round-text:#f6d7e8}
+    .round-tag[data-tone="5"]{--round-bg:#284044;--round-border:#6e9da3;--round-text:#c5f0f4}
     input{min-height:44px;padding:7px 10px;background:#18181a;color:#fff;border:1px solid #706d70;border-radius:7px;font:inherit;max-width:100%}
     button{min-height:44px;padding:8px 13px;font:inherit;font-weight:700;color:#fff;background:#363539;border:1px solid #706d70;border-radius:7px;cursor:pointer}
     button.primary{background:#8b2525;border-color:#be625b}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #ffe194;outline-offset:2px}
@@ -144,7 +151,11 @@
         $('join').disabled = false;
       }
     }
-    const matchLabel = (round, match) => `第 ${round+1} 輪・第 ${match.station} 台・第 ${match.stationSequence} 場`;
+    function renderMatchLabel(target, round, match) {
+      const tag = element('span', `第 ${round+1} 輪`, 'round-tag');
+      tag.dataset.tone = String(round % 6);
+      target.replaceChildren(tag, element('span', `第 ${match.station} 台・第 ${match.stationSequence} 場`));
+    }
     function renderSchedule() {
       const target = $('schedule');
       target.replaceChildren();
@@ -161,7 +172,9 @@
         for (const {match, r, m} of group) {
           const row = element('article', '', 'match');
           const info = element('div');
-          info.append(element('p', matchLabel(r, match), 'label'));
+          const label = element('p', '', 'label');
+          renderMatchLabel(label, r, match);
+          info.append(label);
           info.append(element('p', `${match.p1.name} ${match.score1 || 0}：${match.score2 || 0} ${match.p2.name}`));
           const owned = match.refereeUid === user?.uid;
           info.append(element('small', match.winner ? `勝者：${match.winner.name}` : match.playing ? '比賽中' : '待開打'));
@@ -176,7 +189,7 @@
               if (!match.playing && !await submit(selection, 'start')) return;
               if (!user) return;
               active = { selection, players:[match.p1.name,match.p2.name], scores:[match.score1 || 0,match.score2 || 0], faults:[0,0] };
-              $('scoreTitle').textContent = matchLabel(r, match);
+              renderMatchLabel($('scoreTitle'), r, match);
               $('scoreStatus').textContent = '';
               renderScores();
               $('scoreDialog').showModal();
