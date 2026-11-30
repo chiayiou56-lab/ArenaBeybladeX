@@ -15,6 +15,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="referee-relay.js"></script>
 
     <script>
         tailwind.config = {
@@ -170,7 +171,7 @@
                 <!-- Header Utilities -->
                 <div class="flex items-center space-x-2">
                     <button type="button" id="cloudToggle" onclick="toggleArenaCloud()" aria-label="雲端同步" aria-pressed="false" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">雲端：關</button>
-                    <button type="button" id="arenaGoogleLogin" onclick="toggleArenaHostLogin()" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">Google 登入</button>
+                    <button type="button" id="arenaGoogleLogin" hidden onclick="toggleArenaHostLogin()" class="min-h-[44px] px-2 sm:px-3 bg-bey-dark border border-bey-border rounded-lg font-bold text-xs whitespace-nowrap">Google 登入</button>
                     <button aria-label="雲端設定" onclick="openCloudModal()" class="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-bey-accent font-bold text-xs rounded-xl transition-all flex items-center space-x-1.5 shadow-md">
                         <i class="fa-solid fa-cloud"></i><span class="hidden sm:inline">雲端設定</span>
                     </button>
@@ -380,8 +381,8 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     <a href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
-                    <button type="button" onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
-                    <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">裁判連線等候主控登入</span>
+                    <button type="button" hidden onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
+                    <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">比賽模式：主控登入暫停</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生當天裁判碼</button>
@@ -677,6 +678,7 @@
         let dSidesSwapped = false;
         let activeFaults = { p1: 0, p2: 0 };
 
+        const temporaryMatchDay = true;
         const arenaCloudPath = 'a7Arena';
         const defaultArenaFirebase = {
             apiKey: 'AIzaSyC--ACJtcLYPDukAiUFb5Ew1KLacynti7g',
@@ -723,12 +725,13 @@
                 arenaCloud.stopAuth?.();
                 arenaCloud.requests?.off('child_added');
                 arenaCloud.gate?.off('value');
+                stopTemporaryReferees(arenaCloud);
                 arenaCloud.app.delete().catch(err => console.error('關閉 Firebase 連線失敗:', err));
                 arenaCloud = null;
             }
             isCloudConnected = false;
             document.getElementById('arenaGoogleLogin').textContent = 'Google 登入';
-            document.getElementById('arenaRefereeStatus').textContent = '裁判連線等候主控登入';
+            document.getElementById('arenaRefereeStatus').textContent = '比賽模式：主控登入暫停';
             renderArenaRefereeCode(null, false);
             updateCloudStatusUI(arenaCloudEnabled ? 'connecting' : 'off');
             if (!arenaCloudEnabled) return;
@@ -777,6 +780,10 @@
                     }
                     isCloudConnected = true;
                     updateCloudStatusUI('connected');
+                    if (temporaryMatchDay) {
+                        document.getElementById('makeRefereeCode').disabled = false;
+                        publishTemporaryBracket(cloud).catch(error => console.error('裁判賽程同步失敗', error));
+                    }
                 }, error => {
                     if (session !== arenaCloudSession) return;
                     console.error('Firebase 讀取失敗:', error);
@@ -785,7 +792,7 @@
                     showToast('無法讀取 A7 Arena 雲端資料，請檢查權限或使用主控登入');
                     });
                 };
-                if (typeof app.auth === 'function') {
+                if (!temporaryMatchDay && typeof app.auth === 'function') {
                     cloud.stopAuth = app.auth().onAuthStateChanged(user => {
                         if (arenaCloud !== cloud) return;
                         document.getElementById('arenaGoogleLogin').textContent = user ? 'Google 登出' : 'Google 登入';
@@ -906,6 +913,7 @@
 
         async function setArenaRefereeCode(enabled) {
             const cloud = arenaCloud;
+            if (temporaryMatchDay) return setTemporaryRefereeCode(cloud, enabled);
             if (!cloud?.refereeReady) return;
             const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             const code = enabled ? Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => alphabet[byte & 31]).join('') : '';
@@ -924,67 +932,175 @@
             }
         }
 
+        function applyArenaRefereeRequest(data, request, authorized) {
+            const tournament = data.tournament;
+            const bracket = tournament?.bracketData;
+            const match = bracket?.rounds?.[request.round]?.[request.match];
+            let error = '';
+            const recent = Number.isFinite(request.at) && Math.abs(Date.now() - request.at) <= 90000;
+            const sameMatch = bracket?.refereeEpoch && bracket.refereeEpoch === request.epoch &&
+                cPlayable(match) && match.p1.id === request.p1 && match.p2.id === request.p2 &&
+                match.station === request.station && match.stationSequence === request.sequence;
+            if (!authorized) error = '裁判碼已過期或已停用，請重新輸入';
+            else if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
+            else if (request.kind === 'start') {
+                const busy = bracket.rounds.some(round => round.some(other =>
+                    other !== match && other.station === match.station && other.playing));
+                if (busy) error = '這台已有進行中的對戰';
+                else if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
+                else {
+                    match.playing = true;
+                    match.refereeUid = request.uid;
+                }
+            } else if (request.kind === 'finish' && match.playing && match.refereeUid === request.uid &&
+                [1, 2].includes(request.winner) &&
+                [request.score1, request.score2].every(score => Number.isInteger(score) && score >= 0 && score <= 999)) {
+                match.score1 = request.score1;
+                match.score2 = request.score2;
+                match.fault1 = match.fault2 = 0;
+                match.winner = match[`p${request.winner}`];
+                delete match.playing;
+                delete match.refereeUid;
+                const localBracket = bracketData;
+                try {
+                    bracketData = bracket;
+                    propagateBracketWinners();
+                } finally {
+                    bracketData = localBracket;
+                }
+            } else {
+                error = '請先由同一裁判開打，再送出有效比分與勝者';
+            }
+            if (!error) {
+                data.public ||= {};
+                if (tournament.publicSettings?.c === true) data.public.bracketData = publicArenaBracket(bracket);
+                data.public.cOpen = tournament.publicSettings?.c === true;
+            }
+            return {ok: !error, message: error || (request.kind === 'start' ? '已開打' : '已確認勝者並晉級')};
+        }
+
+        function validRefereeIdentity(uid) {
+            return typeof uid === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(uid) && uid !== '__proto__';
+        }
+
         async function consumeArenaRefereeRequest(cloud, requestId) {
             if (arenaCloud !== cloud) return;
             await cloud.root.transaction(data => {
                 const request = data?.refereeInbox?.[requestId];
-                if (!request || typeof request.uid !== 'string' || !/^[A-Za-z0-9_-]{20,128}$/.test(request.uid) ||
-                    request.uid === '__proto__') return;
-                const tournament = data.tournament;
-                const bracket = tournament?.bracketData;
-                const match = bracket?.rounds?.[request.round]?.[request.match];
+                if (!request || !validRefereeIdentity(request.uid)) return;
                 const gate = data.refereeGate;
-                const grant = data.refereeGrants?.[request.uid];
-                let error = '';
-                const recent = Number.isFinite(request.at) && Math.abs(Date.now() - request.at) <= 90000;
-                const sameMatch = bracket?.refereeEpoch && bracket.refereeEpoch === request.epoch &&
-                    cPlayable(match) && match.p1.id === request.p1 && match.p2.id === request.p2 &&
-                    match.station === request.station && match.stationSequence === request.sequence;
-                if (!gate?.code || gate.expiresAt <= Date.now() || gate.revision !== request.gateRevision ||
-                    grant !== gate.code) error = '裁判碼已過期或已停用，請重新輸入';
-                else if (!recent || !sameMatch || match.winner) error = '賽程已變更或這場已結束，請重新選擇';
-                else if (request.kind === 'start') {
-                    const busy = bracket.rounds.some(round => round.some(other =>
-                        other !== match && other.station === match.station && other.playing));
-                    if (busy) error = '這台已有進行中的對戰';
-                    else if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
-                    else {
-                        match.playing = true;
-                        match.refereeUid = request.uid;
-                    }
-                } else if (request.kind === 'finish' && match.playing && match.refereeUid === request.uid &&
-                    [1, 2].includes(request.winner) &&
-                    [request.score1, request.score2].every(score => Number.isInteger(score) && score >= 0 && score <= 999)) {
-                    match.score1 = request.score1;
-                    match.score2 = request.score2;
-                    match.fault1 = match.fault2 = 0;
-                    match.winner = match[`p${request.winner}`];
-                    delete match.playing;
-                    delete match.refereeUid;
-                    const localBracket = bracketData;
-                    try {
-                        bracketData = bracket;
-                        propagateBracketWinners();
-                    } finally {
-                        bracketData = localBracket;
-                    }
-                } else {
-                    error = '請先由同一裁判開打，再送出有效比分與勝者';
-                }
-                if (!error) {
-                    data.public ||= {};
-                    if (tournament.publicSettings?.c === true) data.public.bracketData = publicArenaBracket(bracket);
-                    data.public.cOpen = tournament.publicSettings?.c === true;
-                }
+                const authorized = gate?.code && gate.expiresAt > Date.now() &&
+                    gate.revision === request.gateRevision && data.refereeGrants?.[request.uid] === gate.code;
+                const result = applyArenaRefereeRequest(data, request, authorized);
                 data.refereeReceipts ||= {};
                 data.refereeReceipts[request.uid] ||= {};
                 for (const [id, receipt] of Object.entries(data.refereeReceipts[request.uid])) {
                     if (Date.now() - receipt.at > 120000) delete data.refereeReceipts[request.uid][id];
                 }
-                data.refereeReceipts[request.uid][requestId] = { ok: !error, message: error || (request.kind === 'start' ? '已開打' : '已確認勝者並晉級'), at: Date.now() };
+                data.refereeReceipts[request.uid][requestId] = {...result, at:Date.now()};
                 delete data.refereeInbox[requestId];
                 return data;
             }, undefined, false);
+        }
+
+        function publishTemporaryBracket(cloud) {
+            const room = cloud?.temporaryRoom;
+            if (!room || room.expiresAt <= Date.now()) return Promise.resolve();
+            const rounds = (bracketData.rounds || []).map(round => round.map(match => ({
+                p1:match.p1 && {id:match.p1.id,name:match.p1.name},
+                p2:match.p2 && {id:match.p2.id,name:match.p2.name},
+                winner:match.winner && {id:match.winner.id,name:match.winner.name},
+                station:match.station, stationSequence:match.stationSequence, playing:match.playing,
+                refereeUid:match.refereeUid, score1:match.score1, score2:match.score2
+            })));
+            const snapshot = {expiresAt:room.expiresAt, bracket:{
+                rounds, stationCount:bracketData.stationCount, refereeEpoch:bracketData.refereeEpoch
+            }};
+            room.publish = room.publish.catch(()=>{}).then(async () => {
+                const encrypted = await room.pack(snapshot, 'state');
+                if (cloud.temporaryRoom === room) await room.ref.child('state').set(encrypted);
+            });
+            return room.publish;
+        }
+
+        function stopTemporaryReferees(cloud) {
+            const room = cloud?.temporaryRoom;
+            if (!room) return;
+            cloud.temporaryRoom = null;
+            clearTimeout(room.timer);
+            room.commands.off('child_added');
+            if (room.keepRoot) cloud.root.off('value', room.keepRoot);
+            room.ref.remove().catch(error => console.error('關閉臨時裁判連線失敗', error));
+        }
+
+        async function setTemporaryRefereeCode(cloud, enabled) {
+            if (!isCloudConnected || !cloud || cloud.creatingTemporaryRoom) return;
+            cloud.creatingTemporaryRoom = true;
+            stopTemporaryReferees(cloud);
+            const status = document.getElementById('arenaRefereeStatus');
+            renderArenaRefereeCode(null, false);
+            if (!enabled) {
+                status.textContent = '比賽模式：裁判碼已停用';
+                cloud.creatingTemporaryRoom = false;
+                renderArenaRefereeCode(null, true);
+                return;
+            }
+            try {
+                if (bracketData.rounds?.length && !bracketData.refereeEpoch) {
+                    await saveAllToStorage();
+                }
+                const code = ArenaRefereeRelay.random();
+                const room = await ArenaRefereeRelay.open(cloud.root, code);
+                if (arenaCloud !== cloud) return;
+                room.expiresAt = arenaRefereeExpiry();
+                room.commands = room.ref.child('requests');
+                room.publish = Promise.resolve();
+                room.queue = Promise.resolve();
+                room.seen = new Set();
+                cloud.temporaryRoom = room;
+                await room.ref.onDisconnect().remove();
+                await new Promise((resolve, reject) => {
+                    room.keepRoot = cloud.root.on('value', () => resolve(), reject);
+                });
+                if (arenaCloud !== cloud || cloud.temporaryRoom !== room) return;
+                await publishTemporaryBracket(cloud);
+                room.commands.on('child_added', snapshot => {
+                    room.queue = room.queue.then(() => consumeTemporaryRefereeRequest(cloud, room, snapshot))
+                        .catch(error => console.error('臨時裁判指令處理失敗', error));
+                });
+                room.timer = setTimeout(() => {
+                    if (cloud.temporaryRoom === room) setTemporaryRefereeCode(cloud, false);
+                }, room.expiresAt - Date.now());
+                status.textContent = '裁判接收中，請保持主控頁開啟';
+                renderArenaRefereeCode({code, expiresAt:room.expiresAt}, true);
+            } catch (error) {
+                stopTemporaryReferees(cloud);
+                console.error(error);
+                status.textContent = '臨時裁判連線無法啟用，請檢查雲端連線';
+                renderArenaRefereeCode(null, true);
+            } finally {
+                cloud.creatingTemporaryRoom = false;
+            }
+        }
+
+        async function consumeTemporaryRefereeRequest(cloud, room, snapshot) {
+            const id = snapshot.key;
+            if (cloud.temporaryRoom !== room || room.expiresAt <= Date.now() || room.seen.has(id)) return;
+            room.seen.add(id);
+            let request;
+            try { request = await room.unpack(snapshot.val(), 'request:' + id); }
+            catch { return; }
+            if (!validRefereeIdentity(request?.uid) || !['start','finish'].includes(request.kind)) return;
+            let reply = {ok:false,message:'尚未建立賽程'};
+            const tx = await cloud.root.transaction(data => {
+                if (!data?.tournament || cloud.temporaryRoom !== room || room.expiresAt <= Date.now()) return;
+                reply = applyArenaRefereeRequest(data, request, true);
+                return data;
+            }, undefined, false);
+            if (!tx.committed && reply.ok) reply = {ok:false,message:'未完成更新，請重試'};
+            if (cloud.temporaryRoom !== room) return;
+            await room.ref.update({['requests/' + id]:null,
+                ['replies/' + id]:await room.pack(reply, 'reply:' + id)});
         }
 
         function updateCloudStatusUI(state) {
@@ -1101,7 +1217,7 @@
                 const publicPayload = { cOpen: publicSettings.c, dOpen: publicSettings.d,
                     bracketData: publicSettings.c ? publicArenaBracket(bracketData) : null,
                     top3Data: publicSettings.d ? top3Data : null };
-                arenaCloud.root.update({ tournament: payload, public: publicPayload })
+                return arenaCloud.root.update({ tournament: payload, public: publicPayload })
                     .catch(err => { console.error('雲端同步失敗:', err); showToast('公開設定或資料同步失敗，請檢查連線與資料庫權限'); });
             }
         }

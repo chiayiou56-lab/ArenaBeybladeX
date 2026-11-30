@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>A7 Arena｜裁判工具</title>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="referee-relay.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -38,7 +38,7 @@
     </div>
     <form id="codeForm" class="toolbar">
       <label for="refereeCode">當天裁判碼</label>
-      <input id="refereeCode" type="text" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required>
+      <input id="refereeCode" type="text" placeholder="ABCD-EFGH-JKLM-NPQR" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="19" required>
       <button id="join" class="primary" type="submit">進入裁判台</button>
     </form>
     <p id="status" role="status" class="muted">請向主控索取當天裁判碼。</p>
@@ -71,69 +71,65 @@
       if (className) node.className = className;
       return node;
     }
-    let auth, root, user, scheduleRef, bracket, active, busy = false;
-    let gate, grantRevision, expiryTimer;
+    let root, room, user, bracket, active, busy = false;
+    let expiryTimer;
     function clearRefereeSession(message) {
       clearTimeout(expiryTimer);
-      scheduleRef?.off('value');
-      scheduleRef = user = bracket = active = grantRevision = null;
+      room?.ref.child('state').off('value');
+      room = user = bracket = active = null;
       if ($('scoreDialog').open) $('scoreDialog').close();
       $('schedule').replaceChildren();
       $('codeForm').hidden = false;
       $('logout').hidden = true;
       $('status').textContent = message;
     }
-    function installAuth() {
+    function installRelay() {
       const app = firebase.initializeApp(config, 'a7-arena-referee');
-      auth = app.auth();
       root = app.database().ref('a7Arena');
-      root.child('refereeAccess').on('value', snapshot => {
-        gate = snapshot.val();
-        if (user && (gate?.revision !== grantRevision || gate.expiresAt <= Date.now())) {
-          clearRefereeSession('裁判碼已停用或換發，請重新輸入。');
-        }
-      }, () => clearRefereeSession('無法讀取裁判設定，請通知主控。'));
     }
     async function joinReferee(event) {
       event.preventDefault();
       const code = $('refereeCode').value.toUpperCase().replace(/[\s-]/g,'');
-      if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) {
-        $('status').textContent = '請輸入主控提供的 12 碼裁判碼。';
+      if (!/^[A-HJ-NP-Z2-9]{16}$/.test(code)) {
+        $('status').textContent = '請輸入主控提供的 16 碼裁判碼。';
         return;
       }
       $('join').disabled = true;
-      $('status').textContent = '正在驗證裁判碼…';
+      $('status').textContent = '正在連線到主控台…';
       try {
-        const account = auth.currentUser?.isAnonymous ? auth.currentUser : (await auth.signInAnonymously()).user;
-        const info = (await root.child('refereeAccess').once('value')).val();
-        if (!info?.revision || info.expiresAt <= Date.now()) {
-          clearRefereeSession('目前沒有有效裁判碼，請通知主控開啟。');
-          return;
+        const relay = await ArenaRefereeRelay.open(root, code);
+        const state = relay.ref.child('state');
+        const first = await state.once('value');
+        const session = await relay.unpack(first.val(), 'state');
+        if (!session.expiresAt || session.expiresAt <= Date.now()) throw new Error('expired');
+        let uid = sessionStorage.getItem('a7_temp_referee_device');
+        if (!uid) {
+          uid = ArenaRefereeRelay.random(24);
+          sessionStorage.setItem('a7_temp_referee_device', uid);
         }
-        await root.child('refereeGrants/' + account.uid).set(code);
-        const latest = (await root.child('refereeAccess').once('value')).val();
-        if (latest?.revision !== info.revision || latest.expiresAt <= Date.now()) {
-          clearRefereeSession('裁判碼剛換發或已停用，請重新輸入。');
-          return;
-        }
-        user = account;
-        grantRevision = info.revision;
-        expiryTimer = setTimeout(() => clearRefereeSession('當天裁判碼已到期。'), info.expiresAt - Date.now());
+        room = relay;
+        user = {uid};
         $('refereeCode').value = '';
         $('codeForm').hidden = true;
         $('logout').hidden = false;
-        scheduleRef = root.child('tournament/bracketData');
-        scheduleRef.on('value', snapshot => {
-          if (!user || grantRevision !== info.revision) return;
-          bracket = snapshot.val();
-          $('status').textContent = bracket?.refereeEpoch
-            ? '全部台 · 請選擇要執裁的對戰' : '等候主控產生賽程';
-          renderSchedule();
-        }, () => clearRefereeSession('裁判碼無法讀取賽程，請確認裁判碼和資料庫權限。'));
-      } catch (error) {
-        const message = error.code === 'auth/operation-not-allowed'
-          ? '裁判碼功能尚未啟用，請通知主控。' : '裁判碼錯誤、已失效或連線失敗。';
-        clearRefereeSession(message);
+        expiryTimer = setTimeout(() => clearRefereeSession('當天裁判碼已到期。'), session.expiresAt - Date.now());
+        let version = 0;
+        state.on('value', async snapshot => {
+          const current = ++version;
+          try {
+            const data = await relay.unpack(snapshot.val(), 'state');
+            if (room !== relay || current !== version) return;
+            if (data.expiresAt <= Date.now()) throw new Error('expired');
+            bracket = data.bracket;
+            $('status').textContent = bracket?.refereeEpoch
+              ? '全部台 · 請選擇要執裁的對戰' : '等候主控產生賽程';
+            renderSchedule();
+          } catch {
+            if (room === relay && current === version) clearRefereeSession('裁判碼已停用或主控已離線，請向主控確認。');
+          }
+        }, () => clearRefereeSession('無法讀取裁判賽程，請通知主控。'));
+      } catch {
+        clearRefereeSession('裁判碼錯誤、已停用，或主控台尚未開啟。');
       } finally {
         $('join').disabled = false;
       }
@@ -191,21 +187,23 @@
       renderScores();
       target.textContent = '等待主控接收…';
       const uid = user.uid;
-      const entry = root.child('refereeInbox').push();
-      const receipt = root.child(`refereeReceipts/${uid}/${entry.key}`);
+      const relay = room;
+      const entry = relay.ref.child('requests').push();
+      const receipt = relay.ref.child('replies/' + entry.key);
       let timeout, listener;
       try {
+        const request = await relay.pack({ ...selection, kind, uid, winner,
+          score1:scores[0], score2:scores[1], at:Date.now() }, 'request:' + entry.key);
         const answer = await Promise.race([
           new Promise((resolve, reject) => {
             listener = receipt.on('value', snapshot => {
-              const response = snapshot.val();
-              if (response) resolve(response);
+              if (snapshot.exists()) relay.unpack(snapshot.val(), 'reply:' + entry.key).then(resolve, reject);
             }, reject);
-            entry.set({ ...selection, kind, uid, gateRevision:grantRevision, winner, score1:scores[0], score2:scores[1],
-              at:firebase.database.ServerValue.TIMESTAMP }).catch(reject);
+            entry.set(request).catch(reject);
           }),
           new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('timeout')), 15000); })
         ]);
+        receipt.remove().catch(()=>{});
         target.textContent = answer.message;
         return answer.ok === true;
       } catch (error) {
@@ -260,10 +258,7 @@
       }
     }
     $('codeForm').onsubmit = joinReferee;
-    $('logout').onclick = async () => {
-      clearRefereeSession('已離開裁判台。');
-      try { await auth.signOut(); } catch (error) { console.error('關閉裁判連線失敗', error); }
-    };
+    $('logout').onclick = () => clearRefereeSession('已離開裁判台。');
     $('closeScore').onclick = () => $('scoreDialog').close();
     const shareURL = new URL(location.pathname, location.origin === 'null' ? 'https://arena-beybladex.vercel.app' : location.origin);
     $('share').onclick = () => {
@@ -284,7 +279,7 @@
       $('nativeShare').hidden = false;
       $('nativeShare').onclick = () => navigator.share({ title:'A7 Arena 裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
     }
-    try { installAuth(); }
+    try { installRelay(); }
     catch { $('status').textContent = '雲端套件未載入，請檢查連線並重新整理。';$('join').disabled = true; }
   </script>
 </body>
