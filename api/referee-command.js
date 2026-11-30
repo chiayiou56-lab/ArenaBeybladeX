@@ -93,7 +93,7 @@ function applyCommand(data, room, id, payload) {
     let request;
     try { request = decrypt(key, pending, 'request:' + id); } catch { return; }
     if (!engine.validRefereeIdentity(request?.uid) ||
-        !['start', 'touch', 'finish', 'cancel'].includes(request.kind) ||
+        !['start', 'touch', 'finish', 'cancel', 'cancel-list', 'correct'].includes(request.kind) ||
         !Number.isInteger(request.match) || request.match < 0 ||
         (request.stage !== 'D' && (!Number.isInteger(request.round) || request.round < 0))) return;
 

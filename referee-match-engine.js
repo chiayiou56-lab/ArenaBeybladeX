@@ -62,6 +62,9 @@ function arenaRefereeEngine(tournament) {
     }
 
     function applyArenaRefereeRequest(data, request, authorized) {
+        if (request.kind === 'correct' || request.kind === 'cancel-list') {
+            return applyRefereeListAction(data, request, authorized);
+        }
         if (request.stage === 'D') return applyFinalsRefereeRequest(data, request, authorized);
         const tournament = data.tournament;
         const bracket = tournament?.bracketData;
@@ -110,6 +113,84 @@ function arenaRefereeEngine(tournament) {
             else delete data.public.bracketData;
         }
         return {ok: !error, message: error || message};
+    }
+
+    function applyRefereeListAction(data, request, authorized) {
+        const fail = message => ({ok:false,message});
+        if (!authorized) return fail('裁判碼已過期或已停用，請重新輸入');
+        const isFinal = request.stage === 'D';
+        const {bracketData:bracket,top3Data:finals,publicSettings} = data.tournament || {};
+        const match = isFinal ? finals?.matches?.[request.match] : bracket?.rounds?.[request.round]?.[request.match];
+        const epoch = isFinal ? finals?.refereeEpoch : bracket?.refereeEpoch;
+        if (!epoch || request.epoch !== epoch || (isFinal && !finals.refereeOpen) ||
+            !Number.isFinite(request.at) || Math.abs(Date.now() - request.at) > 90000 ||
+            !cPlayable(match) || match.p1.id !== request.p1 || match.p2.id !== request.p2) {
+            return fail('場次已變更，請重新選擇');
+        }
+
+        const stage = isFinal ? 'D' : 'C';
+        const playingKey = isFinal ? 'refereePlaying' : 'playing';
+        const winner = isFinal ? match.winnerId : match.winner?.id;
+        if (request.kind === 'cancel-list') {
+            if (!match[playingKey] || winner != null || match.refereeRun !== request.run) {
+                return fail('開打狀態已變更，請重新選擇');
+            }
+            releaseArenaRefereeMatch(match, playingKey);
+        } else {
+            const old = matchProgress(match, stage);
+            if (winner == null || match[playingKey] || winner !== request.expected?.winner ||
+                old.score1 !== request.expected?.score1 || old.score2 !== request.expected?.score2) {
+                return fail('原結果已變更，請重新開啟更正');
+            }
+            if (![1,2].includes(request.winner) || ![request.score1,request.score2].every(
+                score => Number.isInteger(score) && score >= 0 && score <= 999)) return fail('請填寫有效比分與勝者');
+            const newWinner = match[`p${request.winner}`];
+            if (winner !== newWinner.id) {
+                if (!correctRefereeAdvancement(bracket, finals, request, newWinner)) {
+                    return fail('更正會影響已開打的後續場次或決賽名單，請由主控處理');
+                }
+            }
+            const corrected = isFinal ? finals.matches[request.match] : bracket.rounds[request.round][request.match];
+            setMatchProgress(corrected, stage, {...old,score1:request.score1,score2:request.score2});
+        }
+
+        const settings = normalizePublicSettings(publicSettings);
+        data.public ||= {};
+        if (isFinal && settings.d) data.public.top3Data = publicArenaFinals(finals);
+        if (!isFinal && settings.c) data.public.bracketData = publicArenaBracket(bracket);
+        return {ok:true,message:request.kind === 'correct' ? '已更正結果' : '已取消開打，比分與失誤已保留'};
+    }
+
+    function correctRefereeAdvancement(bracket, finals, request, winner) {
+        const isFinal = request.stage === 'D';
+        const participantsChanged = (before, after) =>
+            !sameCPlayer(before.p1, after.p1) || !sameCPlayer(before.p2, after.p2);
+        if (isFinal) {
+            const proposed = structuredClone(finals);
+            proposed.matches[request.match].winnerId = winner.id;
+            syncFourKnockout(proposed);
+            if (finals.matches.some((match, index) => participantsChanged(match, proposed.matches[index]) &&
+                (match.refereePlaying || match.winnerId != null || refereeMatchHasRecord(match,'D')))) return false;
+            finals.matches = proposed.matches;
+        } else {
+            if (bracket.hasLegacyPairings && request.round < bracket.rounds.length - 1) return false;
+            const proposed = structuredClone(bracket);
+            proposed.rounds[request.round][request.match].winner = winner;
+            const current = bracketData;
+            try {
+                bracketData = proposed;
+                propagateBracketWinners();
+            } finally {
+                bracketData = current;
+            }
+            if (bracket.rounds.some((round, r) => round.some((match, m) =>
+                participantsChanged(match, proposed.rounds[r][m]) &&
+                (match.playing || refereeMatchHasRecord(match,'C') || (cPlayable(match) && match.winner))))) return false;
+            const qualified = value => value.rounds.at(-1).flatMap(match => isCEntrant(match.winner) ? [String(match.winner.id)] : []).sort();
+            if (finals?.matches?.length && JSON.stringify(qualified(bracket)) !== JSON.stringify(qualified(proposed))) return false;
+            bracket.rounds = proposed.rounds;
+        }
+        return true;
     }
 
     function applyFinalsRefereeRequest(data, request, authorized) {
