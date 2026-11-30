@@ -873,6 +873,7 @@
                         cloud.hostAuthorized = true;
                         renderArenaHostAccess(true);
                         status.textContent = '';
+                        document.getElementById('arenaRefereeStatus').textContent = '可產生裁判碼。比賽期間請保持主控頁開啟。';
                         subscribeTournament();
                     } catch {
                         if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
