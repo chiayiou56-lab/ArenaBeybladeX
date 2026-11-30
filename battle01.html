@@ -1012,7 +1012,7 @@
                 const busy = bracket.rounds.some(round => round.some(other =>
                     other !== match && other.station === match.station && other.playing));
                 const finalsBusy = tournament.top3Data?.matches?.some(other =>
-                    other.refereePlaying && (other.refereeStation || 0) === match.station);
+                    other.refereePlaying && finalsRefereeStation(other) === match.station);
                 if (busy || finalsBusy) error = '這台已有進行中的對戰';
                 else if (match.playing && match.refereeUid !== request.uid) error = '這場正在由其他人計分';
                 else {
@@ -1055,12 +1055,12 @@
             if (!finals?.refereeOpen || finals.refereeEpoch !== request.epoch) return fail('主控尚未開放此決賽');
             if (!Number.isFinite(request.at) || Math.abs(Date.now() - request.at) > 90000 ||
                 !cPlayable(match) || match.winnerId != null || match.p1.id !== request.p1 ||
-                match.p2.id !== request.p2 || (match.refereeStation || 0) !== request.station) {
+                match.p2.id !== request.p2 || finalsRefereeStation(match) !== request.station) {
                 return fail('配對、台號或結果已變更，請重新選擇');
             }
             if (request.kind === 'start') {
                 const stageBusy = finals.matches.some(other => other !== match && other.refereePlaying &&
-                    ((request.station && other.refereeStation === request.station) ||
+                    ((request.station && finalsRefereeStation(other) === request.station) ||
                         [other.p1?.id, other.p2?.id].some(id => id === match.p1.id || id === match.p2.id)));
                 const courtBusy = request.station && tournament.bracketData?.rounds?.some(round =>
                     round.some(other => other.playing && other.station === request.station));
@@ -1134,7 +1134,7 @@
                     title:arenaFinalsMatchTitle(index),
                     p1:match.p1 && {id:match.p1.id,name:match.p1.name},
                     p2:match.p2 && {id:match.p2.id,name:match.p2.name},
-                    station:match.refereeStation || 0, playing:match.refereePlaying, refereeUid:match.refereeUid,
+                    station:finalsRefereeStation(match), playing:match.refereePlaying, refereeUid:match.refereeUid,
                     score1:match.s1, score2:match.s2, winnerId:match.winnerId
                 }))
             } : null;
@@ -2452,6 +2452,10 @@
             renderTop3Section();
         }
 
+        function finalsRefereeStation(match) {
+            return match.refereeStation ?? 1;
+        }
+
         function assignFinalsRefereeStation(index, value) {
             const station = Number(value);
             const match = top3Data.matches?.[index];
@@ -2476,7 +2480,7 @@
                 select.className = 'rounded-lg border border-bey-border bg-bey-card px-2 py-1.5';
                 select.disabled = !!match.refereePlaying || match.winnerId != null;
                 ['不分台','第 1 台','第 2 台','第 3 台'].forEach((name, station) =>
-                    select.add(new Option(name, station, false, station === (match.refereeStation || 0))));
+                    select.add(new Option(name, station, false, station === finalsRefereeStation(match))));
                 select.onchange = () => assignFinalsRefereeStation(index, select.value);
                 label.append(select);
                 list.append(label);

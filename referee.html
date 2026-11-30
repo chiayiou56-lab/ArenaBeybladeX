@@ -24,6 +24,11 @@
     .round-tag[data-tone="3"]{--round-bg:#253e37;--round-border:#699d86;--round-text:#c9f2df}
     .round-tag[data-tone="4"]{--round-bg:#452d3a;--round-border:#ac748f;--round-text:#f6d7e8}
     .round-tag[data-tone="5"]{--round-bg:#284044;--round-border:#6e9da3;--round-text:#c5f0f4}
+    .finals-court{display:inline-flex;align-items:center;padding:3px 9px;border:1px solid #a5a0a5;border-radius:6px;background:#38373a;color:#f1eeef;font-size:16px;font-weight:900;line-height:1.25;white-space:nowrap}
+    .finals-court[data-station="1"]{background:#ffe28c;border-color:#ffefb9;color:#2d2007}
+    .finals-court[data-station="2"]{background:#ffb66e;border-color:#ffd3aa;color:#391c03}
+    .finals-court[data-station="3"]{background:#9ce5ca;border-color:#c5f2e0;color:#103124}
+    .finals-label{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px}
     input{min-height:44px;padding:7px 10px;background:#18181a;color:#fff;border:1px solid #706d70;border-radius:7px;font:inherit;max-width:100%}
     button{min-height:44px;padding:8px 13px;font:inherit;font-weight:700;color:#fff;background:#363539;border:1px solid #706d70;border-radius:7px;cursor:pointer}
     #refereeStages [aria-pressed="true"]{background:#8b2525;border-color:#be625b}
@@ -233,7 +238,10 @@
     function renderFinalsMatchLabel(target, match) {
       const tag = element('span', match.title, 'round-tag');
       tag.dataset.tone = '2';
-      target.replaceChildren(tag, element('span', match.station ? `第 ${match.station} 台` : '不分台'));
+      const court = element('span', match.station ? `第 ${match.station} 台` : '不分台', 'finals-court');
+      court.dataset.station = String(match.station || 0);
+      target.classList.add('finals-label');
+      target.replaceChildren(court, tag);
     }
 
     function renderFinalsSchedule(target) {
