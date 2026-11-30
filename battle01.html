@@ -797,7 +797,9 @@
                         renderPublicSettings();
 
                         migrateCBracket();
-                        if (keepMatch) bracketData.rounds[rIdx][mIdx] = localMatch;
+                        if (keepMatch && bracketData.rounds[rIdx]?.[mIdx]) {
+                            bracketData.rounds[rIdx][mIdx] = localMatch;
+                        }
                         if (oldTarget !== bracketData.target || oldAutomaticFinals !== bracketData.automaticFinals) selectCFinalFormat();
                         saveAllToStorage(false);
                         renderPlayerTable();
@@ -2104,14 +2106,13 @@
             const rounds = bracketData?.rounds;
             if (!rounds?.length || !rounds[0]?.length) return;
             if (bracketData.fixedVersion === 1) {
-                propagateBracketWinners();
+                if (!repairLegacyCBracket()) propagateBracketWinners();
                 return;
             }
             // 已開打的舊輪次沿用原配對，後續輪次使用固定路線。
             let lastPlayed = 0;
             rounds.forEach((round, rIdx) => {
-                if (round.some(m => m.score1 || m.score2 || m.fault1 || m.fault2 ||
-                    (m.winner && isCEntrant(m.p1) && isCEntrant(m.p2)))) lastPlayed = rIdx;
+                if (round.some(hasCPlay)) lastPlayed = rIdx;
             });
             rounds.splice(lastPlayed + 1);
             for (let r = 1; r < rounds.length; r++) {
@@ -2128,7 +2129,35 @@
             bracketData.fixedVersion = 1;
             bracketData.target = cTarget();
             bracketData.hasLegacyPairings = lastPlayed > 0;
+            if (!repairLegacyCBracket()) extendCBracket();
+        }
+
+        function hasCPlay(match) {
+            return match.playing || match.score1 || match.score2 || match.fault1 ||
+                match.fault2 || match.refereeScored ||
+                (!isByePlayer(match.p1) && !isByePlayer(match.p2) && isCEntrant(match.winner));
+        }
+
+        function repairLegacyCBracket() {
+            if (bracketData.automaticFinals || top3Data.matches?.length) return false;
+
+            const { rounds } = bracketData;
+            // Keep the opening draw and any round with recorded play.
+            let lastProtectedRound = Math.max(0, activeModalRef.rIdx ?? 0);
+            rounds.forEach((round, index) => {
+                if (round.some(hasCPlay)) {
+                    lastProtectedRound = Math.max(lastProtectedRound, index);
+                }
+            });
+
+            const remaining = rounds[lastProtectedRound].filter(match => !isEmptyCMatch(match)).length;
+            if (remaining < 3 || remaining < bracketData.target) return false;
+            const plan = chooseCFinalPlan(remaining);
+            rounds.splice(lastProtectedRound + 1);
+            bracketData.target = plan.target;
+            bracketData.automaticFinals = true;
             extendCBracket();
+            return true;
         }
 
         function getPlayerPaymentTag(playerObj) {
