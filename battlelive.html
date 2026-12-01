@@ -143,7 +143,9 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 2px 
   .panel { margin-bottom: 17px; }
   .round { gap: 10px; }
 }
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="referee-match-engine.js"></script></head><body><header><small>A7 Arena陀螺競技場</small><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽積分排行榜</p><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></header><main><div class="status"><b id="state" aria-live="polite">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel"><h2>淘汰賽晉級樹</h2><p class="sub">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll" tabindex="0" role="region" aria-label="淘汰賽各輪次"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel"><h2>D｜決賽積分排行榜</h2><p class="sub">三人決賽先比勝場，再比兩場總得分；四人決賽依排名賽結果。</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
+.finals-matches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 20px}
+.finals-matches .match-id{font-size:12px;color:#a8b7cc;font-weight:700}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="referee-match-engine.js?v=2"></script></head><body><header><small>A7 Arena陀螺競技場</small><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽對戰與排名</p><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></header><main><div class="status"><b id="state" aria-live="polite">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel" id="bracketPanel"><h2>淘汰賽晉級樹</h2><p class="sub">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll" tabindex="0" role="region" aria-label="淘汰賽各輪次"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel" id="finalsPanel" hidden><h2>決賽對戰與排行榜</h2><div id="finalsMatches" class="finals-matches"></div><p class="sub">三人決賽先比勝場，再比兩場總得分；四人決賽依排名賽結果。</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
 (function(){
 const overlay=document.getElementById('qrOverlay'),box=document.getElementById('qrCode'),urlText=document.getElementById('qrUrl'),hint=document.getElementById('qrHint');
 const currentUrl=location.href.split('#')[0];
@@ -293,7 +295,33 @@ function closeBracket(message) {
   $('bracket').style.removeProperty('--round-count');
   $('bracket').replaceChildren(el('div','empty',message));
 }
+function renderFinalMatches(data) {
+  const target = $('finalsMatches');
+  target.replaceChildren();
+  const matches = Array.isArray(data?.matches) ? data.matches : [];
+  const titles = data?.format === 'four_knockout'
+    ? ['準決賽 ①','準決賽 ②','冠亞軍賽','季殿軍賽']
+    : matches.length === 1 ? ['冠亞軍賽'] : [];
+  for (const [index, match] of matches.entries()) {
+    const card = el('div','match');
+    const station = match?.refereeStation ?? 1;
+    const title = titles[index] || '循環賽第 ' + (index + 1) + ' 場';
+    card.append(el('div','match-id',title + (station ? ' · ' + station + ' 號台' : '')));
+    for (const side of [1,2]) {
+      const player = match?.['p'+side];
+      const won = player?.id != null && player.id === match.winnerId;
+      const row = el('div','player' + (won ? ' win' : ''));
+      row.append(el('span','',player?.name || '待定'),el('span','score',match?.['s'+side] ?? '—'));
+      card.append(row);
+    }
+    target.append(card);
+  }
+}
+
 function showClosedPanels(message) {
+  $('bracketPanel').hidden = false;
+  $('finalsPanel').hidden = true;
+  $('finalsMatches').replaceChildren();
   closeBracket(message);
   $('leaderboard').className='empty';
   $('leaderboard').textContent=message;
@@ -310,13 +338,15 @@ function start() {
     const app=firebase.initializeApp(FIREBASE_CONFIG, 'a7-arena-live');
     app.database().ref(DATA_PATH).on('value', snap => {
       const data=snap.val() || {};
-      const closed='主辦單位尚未開放查詢';
-      if (data.cOpen === true) renderBracket(data.bracketData);
-      else closeBracket(closed);
-      if (data.dOpen === true) renderLeaderboard(data.top3Data);
-      else {
-        $('leaderboard').className='empty';
-        $('leaderboard').textContent=closed;
+      if (data.dOpen === true) {
+        $('bracketPanel').hidden = true;
+        $('finalsPanel').hidden = false;
+        closeBracket('');
+        renderFinalMatches(data.top3Data);
+        renderLeaderboard(data.top3Data);
+      } else {
+        showClosedPanels('主辦單位尚未開放查詢');
+        if (data.cOpen === true) renderBracket(data.bracketData);
       }
       $('state').classList.add('connected');
       $('state').textContent='即時連線中';
