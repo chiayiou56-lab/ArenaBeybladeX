@@ -3,7 +3,7 @@
 // Shared by the online host relay and the server relay.
 function arenaRefereeEngine(tournament) {
     let bracketData = tournament?.bracketData || {rounds:[]};
-    const top3Data = tournament?.top3Data || {matches:[]};
+    let top3Data = tournament?.top3Data || {matches:[]};
     function releaseArenaRefereeMatch(match, playingKey) {
         delete match[playingKey];
         delete match.refereeUid;
@@ -187,7 +187,7 @@ function arenaRefereeEngine(tournament) {
                 participantsChanged(match, proposed.rounds[r][m]) &&
                 (match.playing || refereeMatchHasRecord(match,'C') || (cPlayable(match) && match.winner))))) return false;
             const qualified = value => value.rounds.at(-1).flatMap(match => isCEntrant(match.winner) ? [String(match.winner.id)] : []).sort();
-            if (finals?.matches?.length && JSON.stringify(qualified(bracket)) !== JSON.stringify(qualified(proposed))) return false;
+            if (arenaFinalsStarted(finals) && JSON.stringify(qualified(bracket)) !== JSON.stringify(qualified(proposed))) return false;
             bracket.rounds = proposed.rounds;
         }
         return true;
@@ -429,7 +429,110 @@ function arenaRefereeEngine(tournament) {
         }};
     }
 
-    return {apply:applyArenaRefereeRequest,project,validRefereeIdentity};
+    function apply(data, request, authorized) {
+        const result = applyArenaRefereeRequest(data, request, authorized);
+        if (result.ok && request.stage !== 'D' && ['finish','correct'].includes(request.kind)) {
+            const updated = arenaAutomaticFinals(bracketData, tournament.top3Data);
+            if (updated !== tournament.top3Data) {
+                tournament.top3Data = top3Data = updated;
+                if (normalizePublicSettings(tournament.publicSettings).d) {
+                    data.public ||= {};
+                    data.public.top3Data = publicArenaFinals(updated);
+                }
+            }
+        }
+        return result;
+    }
+
+    return {apply,project,validRefereeIdentity};
 }
 
+function arenaFinalsStarted(finals) {
+    return !!finals?.matches?.some(match =>
+        match.refereePlaying || match.winnerId != null || match.s1 || match.s2 ||
+        match.fault1 || match.fault2 || match.refereeScored);
+}
+
+function arenaAutomaticFinals(bracket, current) {
+    if (!bracket?.automaticFinals || !bracket.refereeEpoch || ![3,4].includes(bracket.target) ||
+        arenaFinalsStarted(current) || current?.automaticFinalsPaused === bracket.refereeEpoch) return current;
+    const existing = current?.players || [];
+    const lastRound = bracket.rounds?.at(-1);
+    if (!lastRound?.length) return current;
+    const isBye = player => String(player?.id ?? '').startsWith('BYE_');
+    const playable = lastRound.filter(match => !(isBye(match.p1) && isBye(match.p2)));
+    const qualified = playable.map(match => match.winner);
+    if (qualified.length !== bracket.target || qualified.some(player =>
+        player?.id == null || player.id === 'TBD' || isBye(player)) ||
+        new Set(qualified.map(player => player.id)).size !== bracket.target) {
+        return current?.sourceBracketEpoch === bracket.refereeEpoch ? {players:[],matches:[]} : current;
+    }
+    const samePlayers = existing.length === qualified.length &&
+        qualified.every(player => existing.some(previous => previous.id === player.id));
+    if (samePlayers && current.matches?.length) return current;
+
+    const players = [...qualified];
+    const makeMatch = (p1,p2) => ({p1,p2,s1:0,s2:0,winnerId:null});
+    let matches;
+    if (players.length === 4) {
+        // The draw epoch is random and keeps semifinal seeding stable across transaction retries.
+        let seed = 2166136261;
+        for (const char of bracket.refereeEpoch) seed = Math.imul(seed ^ char.charCodeAt(0),16777619);
+        for (let i = players.length - 1; i > 0; i--) {
+            seed = Math.imul(seed,1664525) + 1013904223 | 0;
+            const j = (seed >>> 0) % (i + 1);
+            [players[i],players[j]] = [players[j],players[i]];
+        }
+        matches = [makeMatch(players[0],players[1]),makeMatch(players[2],players[3]),
+            makeMatch(null,null),makeMatch(null,null)];
+    } else {
+        matches = [makeMatch(players[0],players[1]),makeMatch(players[0],players[2]),makeMatch(players[1],players[2])];
+    }
+    return {format:players.length === 4 ? 'four_knockout' : 'three_round_robin',
+        sourceBracketEpoch:bracket.refereeEpoch,players,matches};
+}
+
+function arenaThreeFinalsRanking(data) {
+    const matches = data?.matches || [];
+    const finished = match => match.winnerId != null &&
+        [match.p1?.id,match.p2?.id].includes(match.winnerId);
+    const complete = matches.length === 3 && matches.every(finished);
+    const stats = (data?.players || []).map(player => {
+        let wins = 0, losses = 0, points = 0;
+        for (const match of matches) {
+            const side = [match.p1?.id,match.p2?.id].indexOf(player.id);
+            if (side < 0) continue;
+            points += Number(side === 0 ? match.s1 : match.s2) || 0;
+            if (finished(match)) {
+                if (match.winnerId === player.id) wins++;
+                else losses++;
+            }
+        }
+        return {player,wins,losses,points};
+    }).sort((a,b) => b.wins - a.wins || b.points - a.points);
+    const signature = JSON.stringify(matches.map(m => [m.p1?.id,m.p2?.id,m.winnerId,m.s1 || 0,m.s2 || 0]));
+    const groups = [];
+    for (const row of stats) {
+        const last = groups.at(-1);
+        if (last?.rows[0].wins === row.wins && last.rows[0].points === row.points) last.rows.push(row);
+        else groups.push({rows:[row]});
+    }
+    const confirmed = data?.tieBreaks?.signature === signature ? data.tieBreaks.groups : {};
+    let place = 1;
+    for (const group of groups) {
+        group.place = place;
+        const ids = group.rows.map(row => String(row.player.id));
+        const order = confirmed?.[place];
+        const validOrder = Array.isArray(order) && order.length === ids.length &&
+            new Set(order).size === ids.length && order.every(id => ids.includes(id));
+        if (validOrder) group.rows.sort((a,b) => order.indexOf(String(a.player.id)) - order.indexOf(String(b.player.id)));
+        group.pending = complete && ids.length > 1 && !validOrder;
+        place += ids.length;
+    }
+    return {complete,signature,groups};
+}
+
+arenaRefereeEngine.automaticFinals = arenaAutomaticFinals;
+arenaRefereeEngine.threeFinalsRanking = arenaThreeFinalsRanking;
+arenaRefereeEngine.finalsStarted = arenaFinalsStarted;
 if (typeof module !== 'undefined') module.exports = arenaRefereeEngine;

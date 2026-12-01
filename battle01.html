@@ -436,17 +436,17 @@
             </div>
         </section>
 
-        <!-- ==================== PAGE D: 決賽循環賽 ==================== -->
+        <!-- ==================== PAGE D: 決賽快捷入口 ==================== -->
         <section id="pageD" class="space-y-6 hidden">
-            <div class="bg-bey-card border border-bey-border rounded-2xl p-6 shadow-xl space-y-6">
+            <div id="finalsPanel" class="bg-bey-card border border-bey-border rounded-2xl p-6 shadow-xl space-y-6">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-bey-border pb-4 gap-3">
                     <div>
                         <h2 class="font-orbitron font-bold text-base text-bey-gold flex items-center space-x-2">
                             <i class="fa-solid fa-trophy"></i><span>決賽對戰區 (冠亞季殿)</span>
                         </h2>
-                        <p class="text-xs text-neutral-400 mt-1">4 人決賽隨機配對，兩場準決賽勝者爭冠亞、敗者爭季殿；2 人及 3 人模式維持原規則。</p>
+                        <p class="text-xs text-neutral-400 mt-1">淘汰賽完成後自動建立決賽。3 人打循環賽，4 人打四強排名賽。</p>
                     </div>
-                    <div class="flex items-center space-x-2">
+                    <div id="manualFinalsControls" class="flex items-center space-x-2">
                         <select id="roundRobinTypeSelect" class="bg-bey-dark border border-bey-border rounded-xl px-3 py-2 text-xs font-bold text-bey-gold focus:outline-none focus:border-bey-accent">
                             <option value="2">2人決賽 (冠亞賽)</option>
                             <option value="3">3人循環賽</option>
@@ -1653,12 +1653,15 @@
                 navBtn.className = "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-card border border-bey-border text-neutral-300 hover:text-white hover:border-bey-accent";
             });
             document.getElementById(`page${tabId}`).classList.remove('hidden');
+            if (tabId === 'C' || tabId === 'D') {
+                document.getElementById(`page${tabId}`).append(document.getElementById('finalsPanel'));
+            }
             const activeBtn = document.getElementById(`nav${tabId}`);
             activeBtn.className = "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-1.5 bg-bey-accent text-bey-dark shadow-md";
 
             if (tabId === 'B') updatePageBUI();
             if (tabId === 'C') renderBracketTree();
-            if (tabId === 'D') renderTop3Section();
+            if (tabId === 'C' || tabId === 'D') renderTop3Section();
             if (tabId === 'E') renderRandomPlayerDrawUI();
         }
 
@@ -1692,6 +1695,13 @@
         function saveAllToStorage(pushToCloud = true) {
             if (pushToCloud && bracketData.rounds?.length && !bracketData.refereeEpoch) {
                 bracketData.refereeEpoch = makeRefereeEpoch();
+            }
+            if (pushToCloud) {
+                const next = arenaRefereeEngine.automaticFinals(bracketData, top3Data);
+                if (next !== top3Data) {
+                    top3Data = next;
+                    renderTop3Section();
+                }
             }
             const payload = {
                 players,
@@ -2060,9 +2070,16 @@
         function executeShuffleAndAssign() {
             let pool = [...players];
             if (pool.length === 0) { showToast('請先於 A 頁面新增選手'); return; }
-            if (bracketData.rounds?.some(round => round.some(m =>
-                m.playing || m.score1 || m.score2 || (cPlayable(m) && isCEntrant(m.winner)))) &&
-                !confirm('重新抽籤會清除 C 頁既有場次、分台及比分。確定繼續？')) return;
+            const hasFinals = !!top3Data.matches?.length;
+            if ((hasFinals || bracketData.rounds?.some(round => round.some(m =>
+                m.playing || m.score1 || m.score2 || (cPlayable(m) && isCEntrant(m.winner))))) &&
+                !confirm(hasFinals ? '重新抽籤會清除目前淘汰賽及決賽結果。確定繼續？'
+                    : '重新抽籤會清除 C 頁既有場次、分台及比分。確定繼續？')) return;
+            if (hasFinals) {
+                top3Data = {players:[],matches:[]};
+                publicSettings.d = false;
+                renderPublicSettings();
+            }
 
             assignedSeeds = shuffleCEntrants(pool).slice(0, tournamentSize)
                 .map((player, index) => ({seedNum:index + 1,player,isBye:false}));
@@ -2866,7 +2883,11 @@
             }
             releaseArenaRefereeMatch(m, 'playing');
             closeMatchModal();
-            showToast('已確認勝者並晉級！');
+            const finalists = bracketData.rounds.at(-1).map(match => match.winner?.id);
+            const finalsChanged = arenaRefereeEngine.finalsStarted(top3Data) &&
+                [3,4].includes(bracketData.target) && finalists.length === bracketData.target &&
+                top3Data.players?.some(player => !finalists.includes(player.id));
+            showToast(finalsChanged ? '淘汰賽結果已更新。決賽已開打，請主控確認名單。' : '已確認勝者並晉級！');
         }
 
         function selectCFinalFormat() {
@@ -3016,13 +3037,15 @@
             const container = document.getElementById('rrMatchesContainer');
             const leaderboard = document.getElementById('rrLeaderboard');
             if (!container || !leaderboard) return;
+            document.getElementById('manualFinalsControls').classList.toggle('hidden',
+                !!bracketData.automaticFinals && [3,4].includes(bracketData.target));
             renderFinalsRefereeControls();
 
             if (!top3Data.players || top3Data.players.length === 0) {
                 container.innerHTML = `
                     <div class="col-span-full py-12 text-center text-neutral-500 bg-bey-dark/60 rounded-xl border border-bey-border">
                         <i class="fa-solid fa-trophy text-3xl mb-2 block"></i>
-                        尚未建立決賽，請點擊上方讀取 C 頁面晉級者
+                        尚未建立決賽，請先確認淘汰賽最後一輪勝者
                     </div>`;
                 leaderboard.innerHTML = `<p class="text-xs text-neutral-500 text-center py-4">循環賽名單尚未產生</p>`;
                 return;
@@ -3078,6 +3101,10 @@
                 container.appendChild(card);
             });
 
+            if (top3Data.players.length === 3) {
+                renderThreeFinalsRanking(leaderboard);
+                return;
+            }
             const stats = top3Data.players.map(p => {
                 let wins = 0;
                 let losses = 0;
@@ -3134,6 +3161,58 @@
                 `;
                 leaderboard.appendChild(item);
             });
+        }
+
+        function renderThreeFinalsRanking(leaderboard) {
+            const ranking = arenaRefereeEngine.threeFinalsRanking(top3Data);
+            leaderboard.replaceChildren();
+            const heading = document.createElement('p');
+            heading.className = 'text-xs text-neutral-300';
+            heading.textContent = ranking.complete
+                ? '先比勝場，再比兩場總得分。同分由現場加賽決定。'
+                : '暫定排名，三場結果確認後才決定名次。';
+            leaderboard.append(heading);
+            for (const group of ranking.groups) {
+                const card = document.createElement('div');
+                card.className = 'space-y-2 rounded-xl border border-bey-border p-3';
+                group.rows.forEach((row, index) => {
+                    const label = document.createElement('p');
+                    const place = group.pending ? '待加賽' : `第 ${group.place + index} 名`;
+                    label.textContent = `${place} · ${row.player.name} · ${row.wins} 勝 ${row.losses} 敗 · 總得分 ${row.points}`;
+                    card.append(label);
+                });
+                if (group.pending) {
+                    const select = document.createElement('select');
+                    select.className = 'w-full rounded-lg border border-bey-border bg-bey-dark p-2';
+                    select.setAttribute('aria-label', `第 ${group.place} 名起的加賽名次順序`);
+                    select.add(new Option('選擇加賽名次順序', ''));
+                    const permutations = rows => rows.length <= 1 ? [rows] : rows.flatMap((row,i) =>
+                        permutations(rows.filter((_,j) => i !== j)).map(rest => [row,...rest]));
+                    for (const order of permutations(group.rows)) {
+                        select.add(new Option(order.map((row,index) => `第 ${group.place + index} 名 ${row.player.name}`).join('、'),
+                            JSON.stringify(order.map(row => String(row.player.id)))));
+                    }
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'rounded-lg border border-bey-border px-3 py-2 text-sm';
+                    button.textContent = '確認加賽名次';
+                    button.disabled = true;
+                    select.onchange = () => { button.disabled = !select.value; };
+                    button.onclick = () => {
+                        const current = arenaRefereeEngine.threeFinalsRanking(top3Data);
+                        if (!select.value || current.signature !== ranking.signature ||
+                            !current.groups.some(item => item.place === group.place && item.pending)) return;
+                        const previous = top3Data.tieBreaks;
+                        const groups = previous?.signature === ranking.signature ? previous.groups : {};
+                        top3Data.tieBreaks = {signature:ranking.signature,
+                            groups:{...groups,[group.place]:JSON.parse(select.value)}};
+                        saveAllToStorage();
+                        renderTop3Section();
+                    };
+                    card.append(select, button);
+                }
+                leaderboard.append(card);
+            }
         }
 
         // 四強排名賽：準決賽 0、1；冠亞賽 2；季殿賽 3。
