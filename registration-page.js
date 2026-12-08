@@ -47,8 +47,10 @@ function render() {
     get('remaining').textContent = String(remaining);
     get('waitCount').textContent = waiting.length + '／' + waitCapacity;
     const image = get('poster');
-    image.hidden = typeof poster !== 'string' || !poster.startsWith('data:image/jpeg;base64,');
+    image.hidden = typeof poster !== 'string' || !(poster.startsWith('data:image/jpeg;base64,') || /^\/api\/registration-poster\?v=[a-f0-9-]{36}$/.test(poster));
     if (!image.hidden && image.getAttribute('src') !== poster) image.src = poster;
+    get('posterLink').hidden = image.hidden;
+    if (!image.hidden) get('posterLink').dataset.source = poster;
     const full = remaining === 0 && waiting.length >= waitCapacity;
     form.hidden = !open || full;
     get('availability').textContent = !open ? '目前未開放報名。' : full ? '報名及候補皆已額滿。' :
@@ -124,3 +126,8 @@ form.onsubmit = async event => {
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); },20000);
 document.addEventListener('visibilitychange',() => { if (!document.hidden) refresh(); });
+
+get('posterLink').onclick = () => {
+    get('posterFull').src = get('posterLink').dataset.source;
+    get('posterDialog').showModal();
+};

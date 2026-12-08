@@ -7,9 +7,9 @@ module.exports = async (request,response) => {
     response.setHeader('Cache-Control','no-store');
     try {
         if (request.method === 'GET') {
-            const read = await firebaseFetch('/registration');
-            if (!read.ok) throw new Error('Registration read failed');
-            return response.json(summary(await read.json()));
+            const [read,players] = await Promise.all([firebaseFetch('/registration'),firebaseFetch('/tournament/players')]);
+            if (!read.ok || !players.ok) throw new Error('Registration read failed');
+            return response.json(summary(await read.json(),await players.json() || []));
         }
         if (request.method !== 'POST') {
             response.setHeader('Allow','GET, POST');

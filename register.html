@@ -12,7 +12,8 @@
 <body>
 <header><a href="/">A7 ARENA</a><h1>賽事報名</h1></header>
 <main>
-<img id="poster" alt="本場比賽海報" hidden>
+<button id="posterLink" type="button" style="padding:0;border:0;display:block" aria-label="放大比賽海報" hidden><img id="poster" alt="本場比賽海報" hidden></button>
+<dialog id="posterDialog" style="width:min(96%,960px);max-height:92dvh"><form method="dialog"><button>關閉海報</button></form><img id="posterFull" alt="放大的比賽海報" style="display:block;width:100%;height:auto"></dialog>
 <section class="counts" aria-label="報名名額">
   <div>正式報名<strong id="officialCount">—</strong></div>
   <div>剩餘名額<strong id="remaining">—</strong></div>

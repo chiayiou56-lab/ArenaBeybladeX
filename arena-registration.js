@@ -8,10 +8,13 @@ const ArenaRegistration = (() => {
     const configOf = registration => ({...defaults, ...registration?.config});
     const entriesOf = registration => Object.values(registration?.entries || {}).filter(entry => entry.status !== 'cancelled')
         .sort((a,b) => a.sequence - b.sequence);
-    function summary(registration) {
+    function summary(registration, players = []) {
         const {open,capacity,waitCapacity,poster} = configOf(registration);
         const items = entriesOf(registration);
-        const official = items.filter(entry => entry.status === 'official').map(entry => entry.name);
+        const registered = items.filter(entry => entry.status === 'official');
+        const registeredIds = new Set(registered.map(entry => entry.id));
+        const official = [...(players || []).filter(player => !player.registrationEntry && !registeredIds.has(player.id)).map(player => player.name),
+            ...registered.map(entry => entry.name)];
         const waiting = items.filter(entry => entry.status === 'waitlist').map(entry => entry.name);
         return {open,capacity,waitCapacity,poster,official,waiting,remaining:Math.max(0,capacity-official.length)};
     }
@@ -52,7 +55,7 @@ const ArenaRegistration = (() => {
                 return {error:'此筆報名已處理，請重新確認名單。',status:409};
             return {result:existing.map(({name,status}) => ({name,status})),unchanged:true};
         }
-        const view = summary(registration);
+        const view = summary(registration,root.tournament?.players);
         if (!admin && !view.open) return {error:'目前未開放報名。',status:409};
         const keys = names.map(nameKey);
         if (!admin && (new Set(keys).size !== keys.length ||
@@ -80,7 +83,7 @@ const ArenaRegistration = (() => {
         const entry = root.registration?.entries?.[id];
         if (!entry || entry.status === 'cancelled') return '此筆報名已變動。';
         if (action === 'promote') {
-            if (entry.status !== 'waitlist' || !summary(root.registration).remaining) return '目前沒有可遞補的正式名額。';
+            if (entry.status !== 'waitlist' || !summary(root.registration,root.tournament?.players).remaining) return '目前沒有可遞補的正式名額。';
             entry.status = 'official';
         } else if (action === 'cancel') {
             const drawn = root.tournament?.bracketData?.rounds?.some(round =>
