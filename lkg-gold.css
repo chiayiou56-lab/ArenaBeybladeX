@@ -84,3 +84,28 @@ body:has(.lkg-register-header) .counts strong{line-height:1.25}
         justify-items: center;
     }
 }
+
+body.lkg-arena-scene,
+body.lkg-arena-scene.arena-app-nav {
+    --lkg-arena-start: clamp(130px, 33.333vw, 570px);
+    --lkg-arena-width: max(100%, 860px);
+    min-height: 100vh;
+    background-color: #171510;
+    background-image:
+        linear-gradient(90deg,#aa762024,transparent 19% 81%,#aa762024),
+        linear-gradient(180deg,#19140d33,#18151072 55%,#17130d4d),
+        url("/lkg-registration-arena.jpg"),
+        url("/lkg-registration-arena.jpg");
+    background-repeat: no-repeat;
+    background-position: center, center, center top var(--lkg-arena-start), center bottom;
+    background-size: auto, auto, var(--lkg-arena-width) auto, var(--lkg-arena-width) auto;
+}
+body.lkg-arena-scene .lkg-page-hero.lkg-live-header {
+    background: linear-gradient(90deg,#211a0b91,#241b1170);
+}
+body.lkg-arena-scene header.arena-header {
+    background: linear-gradient(115deg,#30271bea,#211c15e8);
+}
+@media (max-width:720px) {
+    body.lkg-arena-scene, body.lkg-arena-scene.arena-app-nav { --lkg-arena-width:100%; }
+}
