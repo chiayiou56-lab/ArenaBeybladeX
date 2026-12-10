@@ -11,24 +11,10 @@ body{margin:0;min-height:100vh;min-height:100svh;color:var(--lkg-ink);background
 @media(prefers-reduced-motion:reduce){.lkg-home-nav a{transition:none}.lkg-home-nav a:hover{transform:none}}
 
 
-.mobile-label{display:none}
-@media(max-width:779px){
-  .lkg-home-arena{min-height:max(340px,calc(100svh - max(130px,33.333vw)));padding-top:clamp(20px,6vw,38px);background-position:center bottom}
-  .lkg-home-nav{width:min(100%,440px);grid-template-columns:minmax(0,1fr);gap:10px}
-  .lkg-home-nav .desktop-art{display:none}
-  .lkg-home-nav a{position:relative;padding:0;isolation:isolate}
-  .lkg-home-nav a::before,.lkg-home-nav a::after{
-    content:"";position:absolute;inset:0;z-index:-2;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);
-    background:linear-gradient(110deg,#f0daa5,#9d783d 58%,#f2d593);
-  }
-  .lkg-home-nav a::after{inset:1px;z-index:-1;background:repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 3px),linear-gradient(120deg,#37342e,#1b1a18 70%,#29251e)}
-  .mobile-label{display:grid;grid-template-columns:52px minmax(0,1fr) 26px;align-items:center;gap:6px;min-height:52px;padding:3px 16px 3px 15px;text-align:center;color:#fff2d5;font-weight:800;font-size:clamp(15px,4vw,18px);letter-spacing:.05em}
-  .mobile-icon{position:relative;display:grid;place-items:center;height:38px;border-right:1px solid #c6a46c;transform:skewX(-15deg)}
-  .mobile-icon::before{content:"";width:30px;height:30px;display:block;transform:skewX(15deg);background:var(--entry-art) -10px center/130px auto no-repeat;border-radius:3px}
-  .mobile-chevron{font-size:24px;line-height:1;color:#efd290}
-}
+@media(max-width:779px){.lkg-home-nav{width:min(100%,350px);grid-template-columns:1fr;gap:10px}.lkg-home-arena{min-height:max(340px,calc(100svh - max(130px,33.333vw)));background-position:center bottom}.lkg-home-nav a{min-height:44px}.lkg-home-nav img{min-height:44px;object-fit:cover}}
+.lkg-home-nav img{clip-path:none;border-radius:5px}
 </style></head><body><div class="lkg-full-banner"><img src="/lkg-gold-full.jpg" alt="LKG BEYBLADE X" width="1920" height="640" fetchpriority="high"></div><main class="lkg-home-arena"><nav class="lkg-home-nav" aria-label="賽事工具">
-  <a href="/battle01.html"><img class="desktop-art" src="/lkg-home-console.jpg" width="416" height="145" alt="賽事主控台"><span class="mobile-label"><span aria-hidden="true" class="mobile-icon" style="--entry-art:url(/lkg-home-console.jpg)"></span><span>賽事主控台</span><span aria-hidden="true" class="mobile-chevron">›</span></span></a>
-  <a href="/battlelive.html"><img class="desktop-art" src="/lkg-home-live.jpg" width="416" height="145" alt="即時賽事"><span class="mobile-label"><span aria-hidden="true" class="mobile-icon" style="--entry-art:url(/lkg-home-live.jpg)"></span><span>即時賽事</span><span aria-hidden="true" class="mobile-chevron">›</span></span></a>
-  <a href="/register.html"><img class="desktop-art" src="/lkg-home-register.jpg" width="416" height="145" alt="賽事報名"><span class="mobile-label"><span aria-hidden="true" class="mobile-icon" style="--entry-art:url(/lkg-home-register.jpg)"></span><span>賽事報名</span><span aria-hidden="true" class="mobile-chevron">›</span></span></a>
+  <a href="/battle01.html"><img src="/lkg-entry-console.jpg" width="712" height="113" alt="賽事主控台"></a>
+  <a href="/battlelive.html"><img src="/lkg-entry-live.jpg" width="712" height="113" alt="即時賽事"></a>
+  <a href="/register.html"><img src="/lkg-entry-register.jpg" width="712" height="113" alt="賽事報名"></a>
 </nav></main></body></html>
