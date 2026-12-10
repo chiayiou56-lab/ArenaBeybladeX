@@ -141,3 +141,7 @@ body.lkg-arena-scene header.arena-header.lkg-console-deck{background:linear-grad
 .lkg-registration-actions button.lkg-illustrated{background:none!important;border:0!important;padding:0;box-shadow:none;max-width:min(100%,210px)}
 .lkg-registration-actions button.lkg-illustrated img{display:block;width:100%;height:auto;border-radius:7px}
 .lkg-registration-actions button.lkg-illustrated:focus-visible{outline:2px solid #ffe3a0;outline-offset:3px}
+
+.lkg-registration-actions img[src="/lkg-ui-registration.jpg"]{clip-path:polygon(13% 1%,91% 1%,96% 10%,99.5% 55%,93% 94%,89% 99%,9% 99%,4% 86%,.4% 55%,8% 17%)}
+.lkg-registration-actions img[src="/lkg-ui-waitlist.jpg"]{clip-path:polygon(12% 1%,86% 1%,91% 7%,99% 53%,91% 94%,87% 99%,10% 99%,6% 91%,.5% 56%,8% 13%)}
+
