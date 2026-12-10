@@ -50,3 +50,6 @@ body:has(.lkg-register-header) .counts strong{line-height:1.25}
   .lkg-full-banner img{min-height:130px}
   .lkg-full-banner + .lkg-page-hero .lkg-public-masthead{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center}
 }
+
+.lkg-registration-title-art{display:block;width:clamp(190px,24vw,320px);max-width:100%;height:auto}
+.lkg-register-header .lkg-public-masthead{width:min(100%,990px)}
