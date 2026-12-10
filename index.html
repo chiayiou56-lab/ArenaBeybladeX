@@ -1,2 +1,16 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LKG BEYBLADE X｜LKG工具</title><meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css?v=full4"><style>
-*{box-sizing:border-box}body{margin:0;min-height:100svh;color:var(--lkg-ink);background:var(--lkg-grain),radial-gradient(ellipse at 50% 0,#464032,#24211d 70%);font:16px system-ui,sans-serif}main{width:min(100% - 32px,900px);margin:auto;padding:clamp(18px,6vw,60px) 0}header{border:1px solid var(--lkg-line);border-radius:12px;overflow:hidden;background:#26231d}.lkg-gold-hero{width:100%}nav{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:18px}nav a{display:grid;place-items:center;text-align:center;min-height:58px;padding:10px;border:1px solid #f8e2ad;border-radius:9px;background:var(--lkg-grain),var(--lkg-metal);color:#231b0c;text-decoration:none;font-weight:850}nav a:focus-visible{outline:2px solid white;outline-offset:3px}</style></head><body><div class="lkg-full-banner"><img src="/lkg-gold-full.jpg" alt="LKG BEYBLADE X" width="1920" height="640" fetchpriority="high"></div><main><nav aria-label="賽事工具"><a href="/battle01.html">賽事主控台</a><a href="/battlelive.html">即時賽事</a><a href="/register.html">賽事報名</a></nav></main></body></html>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;color:var(--lkg-ink);background:#211b13;font:16px system-ui,sans-serif}
+.lkg-home-arena{display:grid;align-content:start;justify-items:center;min-height:clamp(260px,40vw,520px);padding:clamp(24px,5vw,66px) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#201a13 url("/lkg-registration-arena.jpg") center 72%/cover no-repeat}
+.lkg-home-nav{width:min(100%,1240px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.35vw,20px)}
+.lkg-home-nav a{display:block;min-width:0;border-radius:10px;color:var(--lkg-gold);text-decoration:none;transition:transform .18s ease,filter .18s ease;filter:drop-shadow(0 5px 9px #0009)}
+.lkg-home-nav img{display:block;width:100%;height:auto;clip-path:polygon(6% 0,94% 0,100% 17%,100% 83%,94% 100%,6% 100%,0 83%,0 17%)}
+.lkg-home-nav a:focus-visible{outline:3px solid #fff1c6;outline-offset:4px}
+@media(hover:hover){.lkg-home-nav a:hover{transform:translateY(-3px);filter:brightness(1.15) drop-shadow(0 5px 10px #0009)}}
+@media(max-width:779px){.lkg-home-nav{width:min(100%,440px);grid-template-columns:minmax(0,1fr);gap:12px}.lkg-home-arena{min-height:480px;background-position:center bottom}}
+@media(prefers-reduced-motion:reduce){.lkg-home-nav a{transition:none}.lkg-home-nav a:hover{transform:none}}
+</style></head><body><div class="lkg-full-banner"><img src="/lkg-gold-full.jpg" alt="LKG BEYBLADE X" width="1920" height="640" fetchpriority="high"></div><main class="lkg-home-arena"><nav class="lkg-home-nav" aria-label="賽事工具">
+  <a href="/battle01.html"><img src="/lkg-home-console.jpg" width="416" height="145" alt="賽事主控台"></a>
+  <a href="/battlelive.html"><img src="/lkg-home-live.jpg" width="416" height="145" alt="即時賽事"></a>
+  <a href="/register.html"><img src="/lkg-home-register.jpg" width="416" height="145" alt="賽事報名"></a>
+</nav></main></body></html>
