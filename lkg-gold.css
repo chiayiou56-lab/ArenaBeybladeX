@@ -3,3 +3,39 @@
 .lkg-page-hero{padding:12px;display:grid;justify-items:center;gap:8px;border-bottom:2px solid var(--lkg-line);background:var(--lkg-grain),linear-gradient(125deg,#383329,#211f1c);color:var(--lkg-ink);text-align:center}
 .lkg-page-hero h1{margin:0;color:var(--lkg-ink);font-size:clamp(1.35rem,4vw,2.35rem);text-shadow:none}
 .lkg-page-hero a{color:var(--lkg-gold);font-weight:700}
+
+/* Compact shared masthead for live results and registration. */
+.lkg-page-hero.lkg-live-header,.lkg-page-hero.lkg-register-header{padding:clamp(12px,2.1vw,26px);border-bottom:1px solid var(--lkg-line);box-shadow:none}
+.lkg-public-masthead{width:min(100%,1100px);display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr) auto;align-items:center;gap:clamp(12px,2.4vw,32px);text-align:left}
+.lkg-public-title{min-width:0}
+.lkg-public-title h1{font-size:clamp(1.55rem,2.6vw,2.45rem);letter-spacing:.02em}
+.lkg-public-title p{margin-top:4px;font-size:clamp(.85rem,1.2vw,1rem);font-weight:500}
+.lkg-live-header .qr-trigger{margin:0;padding:8px 14px;font-size:.9rem;min-height:44px}
+.lkg-live-header::after{display:none}
+body:has(.lkg-live-header) .status{margin:12px 0}
+body:has(.lkg-live-header) .empty{border:1px solid #755f3b;background:#282620;color:#e5d8bb;border-radius:12px;padding:24px;text-align:center}
+.lkg-bracket-hint{display:none}
+.scroll:has(.round) ~ .lkg-bracket-hint,.panel:has(.round) .lkg-bracket-hint{display:block}
+body:has(.lkg-register-header){background:var(--lkg-grain),radial-gradient(ellipse at 50% 0,#352e22,#211f1b 65%);min-height:100vh}
+body:has(.lkg-register-header) main{max-width:990px;padding-top:clamp(14px,2vw,24px);gap:12px}
+body:has(.lkg-register-header) #availability{background:#302b22;border:1px solid #796440;border-left:3px solid #d5b575;border-radius:8px;padding:9px 12px;color:#f1e3c8}
+body:has(.lkg-register-header) .counts strong{line-height:1.25}
+.lkg-console-bar,.lkg-console-identity,.lkg-console-identity>div,.lkg-console-actions{min-width:0;max-width:100%}
+.lkg-console-identity>a{flex:none}
+.lkg-console-identity .lkg-gold-hero{width:clamp(112px,22vw,220px)}
+.lkg-console-actions{justify-content:flex-end}
+.lkg-console-actions button,.lkg-registration-actions button{min-height:44px}
+.lkg-registration-actions{display:flex;flex-wrap:wrap;gap:8px}
+#openRegistrationManager,.arena-app-nav button.lkg-primary{background:var(--lkg-metal);color:#241b0c;border:1px solid var(--lkg-gold)}
+#cloud-status-badge{color:#1e2819;background:#bde3a7}
+#cloud-status-badge:has(.fa-cloud-slash){color:#32291c;background:#e6d5ad}
+.arena-app-nav .arena-nav{min-width:0}
+.arena-app-nav .arena-nav button{min-width:0}
+@media(max-width:720px){
+  .lkg-public-masthead{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:8px}
+  .lkg-public-masthead .lkg-gold-hero{max-width:340px}
+  .lkg-console-actions{justify-content:flex-start}
+}
+
+#toast.translate-x-full{visibility:hidden;pointer-events:none}
+#toast{max-width:calc(100vw - 40px);overflow-wrap:anywhere}
