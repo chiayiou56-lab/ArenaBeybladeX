@@ -16,7 +16,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="referee-relay.js?v=3"></script>
-    <script src="referee-match-engine.js?v=2"></script>
+    <script src="referee-match-engine.js?v=sync1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <script>
@@ -202,7 +202,7 @@
         .glow-red { text-shadow: none; }
         [x-cloak] { display: none !important; }
     </style>
-<meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css?v=arena7"><style>body.arena-app-nav{background:var(--lkg-grain),radial-gradient(ellipse at 50% 0,#494031,#27231f 70%);color:var(--lkg-ink)}header.arena-header{background:var(--lkg-grain),linear-gradient(120deg,#3b3328,#24201b);border-color:var(--lkg-line)}.arena-header h1{flex-wrap:wrap}.arena-header .lkg-gold-hero{width:clamp(130px,29vw,250px);margin:0}.arena-app-nav{--steel-edge:#a48b56;--racing-red:#e2c481}.arena-app-nav [role=tab][aria-selected=true]{color:#231b0c;background:var(--lkg-metal)}#registrationManager,#waitlistManager{width:min(36rem,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:clamp(12px,4vw,20px);overflow:hidden auto;overscroll-behavior:contain}#registrationSettings{grid-template-columns:minmax(0,1fr)}#registrationManager img,#registrationSettings>*,.lkg-poster-slot,.lkg-poster-slot input{min-width:0;max-width:100%}#registrationManager img{height:auto}#registrationManager>a,#copyRegistrationLink{margin:0 4px 8px 0}#registrationManager button{min-height:44px}</style></head>
+<meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css?v=sync1"><style>body.arena-app-nav{background:var(--lkg-grain),radial-gradient(ellipse at 50% 0,#494031,#27231f 70%);color:var(--lkg-ink)}header.arena-header{background:var(--lkg-grain),linear-gradient(120deg,#3b3328,#24201b);border-color:var(--lkg-line)}.arena-header h1{flex-wrap:wrap}.arena-header .lkg-gold-hero{width:clamp(130px,29vw,250px);margin:0}.arena-app-nav{--steel-edge:#a48b56;--racing-red:#e2c481}.arena-app-nav [role=tab][aria-selected=true]{color:#231b0c;background:var(--lkg-metal)}#registrationManager,#waitlistManager{width:min(36rem,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:clamp(12px,4vw,20px);overflow:hidden auto;overscroll-behavior:contain}#registrationSettings{grid-template-columns:minmax(0,1fr)}#registrationManager img,#registrationSettings>*,.lkg-poster-slot,.lkg-poster-slot input{min-width:0;max-width:100%}#registrationManager img{height:auto}#registrationManager>a,#copyRegistrationLink{margin:0 4px 8px 0}#registrationManager button{min-height:44px}</style></head>
 <body class="lkg-arena-scene arena-app-nav bg-bey-dark text-neutral-100 font-sans min-h-screen flex flex-col selection:bg-bey-accent selection:text-bey-dark">
 
     <!-- Toast Notification Banner -->
@@ -277,8 +277,10 @@
 
         <!-- ==================== PAGE A: 選手名單與繳費管理 ==================== -->
         <section id="pageA" class="space-y-6">
+        <div class="flex flex-wrap gap-2">
             <div class="lkg-registration-actions"><button id="openRegistrationManager" type="button" class="rounded-lg border border-bey-border bg-bey-card px-4 py-2 text-sm font-bold">報名管理</button>
             <button id="openWaitlistManager" type="button" class="rounded-lg border border-bey-border bg-bey-card px-4 py-2 text-sm font-bold">管理候補</button></div>
+        </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Left Column: Add Player & Batch Input -->
                 <div class="space-y-6">
@@ -397,6 +399,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <button onclick="setTournamentSize(16)" id="sizeBtn16" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">16 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">自動選擇決賽人數</div></button>
                     <button onclick="setTournamentSize(24)" id="sizeBtn24" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent transition-all text-center group"><div class="font-orbitron font-black text-xl text-white">24 人賽制</div><div class="text-[11px] text-neutral-400 mt-1">自動選擇決賽人數</div></button>
+                    <button type="button" onclick="setTournamentSize(25, true)" id="special25Btn" aria-pressed="false" class="p-4 rounded-xl border border-bey-border bg-bey-dark hover:border-bey-accent text-center"><div class="font-orbitron font-black text-xl text-white">25 人＋敗部復活</div><div class="text-[11px] text-neutral-400 mt-1">限定 25 人 · 3 人復活 · 四強排名賽</div></button>
                     <div id="customSizeCard" class="p-3 rounded-xl border border-bey-border bg-bey-dark space-y-2"><label for="customTournamentSize" class="block font-bold text-sm text-bey-gold">自訂人數賽制</label><div class="flex gap-2"><input id="customTournamentSize" type="number" min="2" max="128" value="16" inputmode="numeric" class="w-full min-w-0 bg-bey-card border border-neutral-600 rounded-lg px-2 py-2 text-white text-sm" aria-label="自訂參賽人數"><button onclick="applyCustomTournamentSize()" class="shrink-0 bg-bey-accent text-bey-dark font-bold rounded-lg px-3 text-xs">套用</button></div><p class="text-[10px] text-neutral-400">2～128 人；依實際抽籤人數選擇輪空最少的路線</p></div>
                 </div>
 
@@ -433,11 +436,36 @@
         <!-- ==================== PAGE C: 淘汰賽樹狀圖 ==================== -->
         <section id="pageC" class="space-y-6 hidden">
             <div class="bg-bey-card border border-bey-border rounded-2xl p-5 space-y-3">
-                <h2 class="font-bold text-bey-accent">📡 即時查詢公開設定</h2>
-                <p class="text-xs text-neutral-400">C、D 同一時間只公開一頁。開放其中一頁會自動關閉另一頁的觀眾查詢。</p>
+                <h2 class="font-bold text-bey-accent">觀眾即時查詢</h2>
+                <p class="text-xs text-neutral-400">公開對戰樹後，觀眾即可查看淘汰賽。開放決賽裁判計分時，觀眾頁會切到決賽。</p>
                 <div class="flex flex-wrap gap-3"><button id="publicCBtn" onclick="togglePublic('c')" class="px-4 py-3 rounded-xl font-bold bg-neutral-700 text-white">C 頁對戰樹：關閉</button><button onclick="startNewPublicContest()" class="px-4 py-3 rounded-xl font-bold bg-rose-700 text-white">開始新比賽（關閉公開）</button></div>
             </div>
             <div class="bg-bey-card border border-bey-border rounded-2xl p-6 shadow-xl space-y-4">
+                <div class="lkg-referee-card">
+                    <h2 class="font-bold text-bey-accent">裁判計分</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a id="openArenaReferee" href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
+                    <button type="button" hidden onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
+                    <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">請先登入主控台</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生裁判碼</button>
+                    <button type="button" id="revokeRefereeCode" disabled onclick="setArenaRefereeCode(false)" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">停用裁判碼</button>
+                    <button type="button" id="shareRefereeInvite" disabled onclick="showArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">分享裁判邀請／QR Code</button>
+                    <span id="arenaRefereeCode" class="text-sm text-bey-gold" aria-live="polite"></span>
+                </div>
+                </div>
+                <dialog id="arenaRefereeInviteDialog" aria-labelledby="arenaRefereeInviteTitle" class="w-11/12 max-w-sm rounded-xl border border-bey-border bg-bey-card p-4 text-white">
+                    <h3 id="arenaRefereeInviteTitle" class="text-lg font-bold">裁判邀請</h3>
+                    <p class="mt-2 text-sm">請裁判掃描 QR Code 或開啟專用網址，再輸入你提供的 6 位數字。</p>
+                    <div id="arenaInviteQr" class="mx-auto my-3 w-fit rounded-lg bg-white p-2 empty:hidden"></div>
+                    <a id="arenaInviteUrl" target="_blank" rel="noopener" class="block break-all text-xs text-bey-accent"></a>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onclick="copyArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2">複製網址</button>
+                        <form method="dialog"><button class="rounded-lg border border-bey-border px-3 py-2">關閉</button></form>
+                    </div>
+                    <p id="arenaInviteStatus" class="mt-2 text-xs" aria-live="polite"></p>
+                </dialog>
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-bey-border pb-4 gap-3">
                     <div>
                         <h2 class="font-orbitron font-bold text-base text-bey-accent flex items-center space-x-2">
@@ -451,29 +479,6 @@
                         </button>
                     </div>
                 </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <a id="openArenaReferee" href="referee.html" target="_blank" rel="noopener" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">開啟裁判工具</a>
-                    <button type="button" hidden onclick="signInArenaHost()" class="rounded-lg border border-bey-border bg-bey-dark px-3 py-2 text-sm font-bold">主控登入</button>
-                    <span id="arenaRefereeStatus" class="text-xs text-neutral-400" aria-live="polite">比賽模式：主控登入暫停</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="makeRefereeCode" disabled onclick="setArenaRefereeCode(true)" class="rounded-lg bg-bey-accent px-3 py-2 text-sm font-bold disabled:opacity-40">產生裁判碼</button>
-                    <button type="button" id="revokeRefereeCode" disabled onclick="setArenaRefereeCode(false)" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">停用裁判碼</button>
-                    <button type="button" id="shareRefereeInvite" disabled onclick="showArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2 text-sm font-bold disabled:opacity-40">分享裁判邀請／QR Code</button>
-                    <span id="arenaRefereeCode" class="text-sm text-bey-gold" aria-live="polite"></span>
-                </div>
-                <dialog id="arenaRefereeInviteDialog" aria-labelledby="arenaRefereeInviteTitle" class="w-11/12 max-w-sm rounded-xl border border-bey-border bg-bey-card p-4 text-white">
-                    <h3 id="arenaRefereeInviteTitle" class="text-lg font-bold">裁判邀請</h3>
-                    <p class="mt-2 text-sm">請裁判掃描 QR Code 或開啟專用網址，再輸入你提供的 6 位數字。</p>
-                    <div id="arenaInviteQr" class="mx-auto my-3 w-fit rounded-lg bg-white p-2 empty:hidden"></div>
-                    <a id="arenaInviteUrl" target="_blank" rel="noopener" class="block break-all text-xs text-bey-accent"></a>
-                    <div class="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onclick="copyArenaRefereeInvite()" class="rounded-lg border border-bey-border px-3 py-2">複製網址</button>
-                        <form method="dialog"><button class="rounded-lg border border-bey-border px-3 py-2">關閉</button></form>
-                    </div>
-                    <p id="arenaInviteStatus" class="mt-2 text-xs" aria-live="polite"></p>
-                </dialog>
                 <div class="bg-bey-dark/70 border border-bey-border rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-3"><div class="font-bold text-sm text-bey-gold"><i class="fa-solid fa-right-left mr-2"></i>手動對調選手</div><button id="toggleTreeSwapBtn" onclick="toggleTreeSwapMode()" class="bg-bey-accent text-bey-dark rounded-lg px-4 py-2 text-xs font-bold">開啟對調模式</button></div>
                     <p id="treeSwapHint" class="text-xs text-neutral-400">開啟後，直接點選第一輪樹狀圖上的兩位選手，再按確認對調。可選輪空籤位。與輪空交換時，受影響的場次會重置比分。</p>
@@ -627,7 +632,7 @@
                 </h3>
                 <button onclick="closeCloudModal()" class="text-neutral-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <p class="text-xs text-neutral-400">已內建 LKG BEYBLADE X的共用雲端。開啟同步後會載入共用賽事。若要改用其他 Firebase，可以在下方更換設定。</p>
+            <p class="text-xs text-neutral-400">已內建 LKG BEYBLADE X 的共用雲端。開啟同步後會載入共用賽事。若要改用其他 Firebase，可以在下方更換設定。</p>
             <div>
                 <label class="block font-bold text-neutral-300 mb-1.5 text-xs">Firebase Config (JSON 格式)</label>
                 <textarea id="cloudConfigText" rows="6" placeholder='{
@@ -753,6 +758,7 @@
         // Global State
         let players = [];
         let tournamentSize = 16;
+        let special25 = false;
         let assignedSeeds = [];
         let bracketData = { rounds: [] };
         let top3Data = { players: [], matches: [] };
@@ -830,7 +836,7 @@
                 if (config.apiKey !== defaultArenaFirebase.apiKey ||
                     config.authDomain !== defaultArenaFirebase.authDomain ||
                     config.databaseURL !== defaultArenaFirebase.databaseURL) {
-                    document.getElementById('arenaHostLoginStatus').textContent = '請在雲端設定還原 LKG BEYBLADE X預設設定。';
+                    document.getElementById('arenaHostLoginStatus').textContent = '請在雲端設定還原 LKG BEYBLADE X 預設設定。';
                     updateCloudStatusUI('error');
                     return;
                 }
@@ -862,6 +868,7 @@
                         cStationCount = normalizeCStationCount(cloudData.cStationCount);
                         assignedSeeds = cloudData.assignedSeeds || [];
                         bracketData = cloudData.bracketData || { rounds: [] };
+                        special25 = tournamentSize === 25 && (cloudData.special25 ?? bracketData.special25) === true;
                         let keptFinal = null;
                         if (activeDModalIdx !== null) {
                             const currentFinal = top3Data.matches?.[activeDModalIdx];
@@ -900,7 +907,7 @@
                     console.error('Firebase 讀取失敗:', error);
                     isCloudConnected = false;
                     updateCloudStatusUI('error');
-                    showToast('無法讀取 LKG BEYBLADE X雲端資料，請檢查權限或使用主控登入');
+                    showToast('無法讀取 LKG BEYBLADE X 雲端資料，請檢查權限或使用主控登入');
                     });
                 };
                 cloud.stopAuth = app.auth().onAuthStateChanged(async user => {
@@ -920,6 +927,7 @@
                         if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
                         if (role !== 'host') throw new Error('host-not-authorized');
                         cloud.hostAuthorized = true;
+                        if (arenaCloud !== cloud || !cloud.hostAuthorized) return;
                         renderArenaHostAccess(true);
                         status.textContent = '';
                         document.getElementById('arenaRefereeStatus').textContent = '可產生裁判碼。比賽期間請保持主控頁開啟。';
@@ -928,17 +936,18 @@
                     } catch {
                         if (arenaCloud !== cloud || app.auth().currentUser?.uid !== user.uid) return;
                         await app.auth().signOut();
-                        status.textContent = '此帳號尚未取得 LKG BEYBLADE X主控權限。';
+                        status.textContent = '此帳號尚未取得 LKG BEYBLADE X 主控權限。';
                     }
                 });
             } catch (e) {
                 console.error('Firebase 連線失敗:', e);
                 isCloudConnected = false;
                 updateCloudStatusUI('error');
-                showToast('無法連線至 LKG BEYBLADE X雲端，請檢查 Firebase 設定');
+                showToast('無法連線至 LKG BEYBLADE X 雲端，請檢查 Firebase 設定');
             }
         }
 
+    
         function renderArenaHostAccess(authorized) {
             document.getElementById('arenaHostContent').classList.toggle('hidden', !authorized);
             document.getElementById('arenaHostLogin').classList.toggle('hidden', authorized);
@@ -1483,7 +1492,7 @@
                 p1:match.p1 && {id:match.p1.id,name:match.p1.name},
                 p2:match.p2 && {id:match.p2.id,name:match.p2.name},
                 winner:match.winner && {id:match.winner.id,name:match.winner.name},
-                station:match.station, stationSequence:match.stationSequence, playing:match.playing,
+                drawGroup:match.drawGroup, station:match.station, stationSequence:match.stationSequence, playing:match.playing,
                 refereeUid:match.refereeUid, run:match.refereeRun,
                 hasRecord:refereeMatchHasRecord(match, 'C'), ...matchProgress(match, 'C')
             })));
@@ -1499,7 +1508,7 @@
                 }))
             } : null;
             const snapshot = {expiresAt:room.expiresAt, finals, bracket:{
-                rounds, stationCount:bracketData.stationCount, refereeEpoch:bracketData.refereeEpoch
+                rounds, roundNames:arenaRefereeEngine.roundNames(bracketData), stationCount:bracketData.stationCount, refereeEpoch:bracketData.refereeEpoch
             }};
             room.publish = room.publish.catch(()=>{}).then(async () => {
                 const encrypted = await room.pack(snapshot, 'state');
@@ -1719,6 +1728,7 @@
                 const button = document.getElementById(id);
                 if (!button) continue;
                 if (key === 'd') button.hidden = !top3Data.refereeOpen && !publicSettings.d;
+                button.setAttribute('aria-pressed', String(publicSettings[key]));
                 button.textContent = label + '：' + (publicSettings[key] ? '公開中' : '關閉');
                 button.className = 'px-4 py-3 rounded-xl font-bold text-white ' + (publicSettings[key] ? 'bg-red-700' : 'bg-neutral-700');
             }
@@ -1753,6 +1763,7 @@
             const payload = {
                 players,
                 tournamentSize,
+                special25,
                 cStationCount,
                 assignedSeeds,
                 bracketData,
@@ -1761,6 +1772,7 @@
             };
             localStorage.setItem('a7_arena_players', JSON.stringify(players));
             localStorage.setItem('a7_arena_size', JSON.stringify(tournamentSize));
+            localStorage.setItem('a7_arena_special25', JSON.stringify(special25));
             localStorage.setItem('a7_arena_c_station_count', String(cStationCount));
             localStorage.setItem('a7_arena_seeds', JSON.stringify(assignedSeeds));
             localStorage.setItem('a7_arena_bracket', JSON.stringify(bracketData));
@@ -1810,6 +1822,8 @@
                 if (sd) assignedSeeds = JSON.parse(sd);
                 const b = localStorage.getItem('a7_arena_bracket');
                 if (b) bracketData = JSON.parse(b);
+                const special = localStorage.getItem('a7_arena_special25');
+                special25 = tournamentSize === 25 && (special === null ? bracketData.special25 === true : special === 'true');
                 cStationCount = normalizeCStationCount(localStorage.getItem('a7_arena_c_station_count'));
                 const t = localStorage.getItem('a7_arena_top3');
                 if (t) top3Data = JSON.parse(t);
@@ -2090,11 +2104,12 @@
             showToast('已重新開始抽選，本輪抽選紀錄已清空');
         }
 
-        function setTournamentSize(size) {
+        function setTournamentSize(size, revival = false) {
             tournamentSize = size;
+            special25 = size === 25 && revival;
             saveAllToStorage();
             updatePageBUI();
-            showToast(`已切換賽制規模為 ${size} 人`);
+            showToast(special25 ? '下次抽籤將採用 25 人＋敗部復活賽' : '下次抽籤將採用 ' + size + ' 人賽制');
         }
 
         function applyCustomTournamentSize() {
@@ -2125,13 +2140,17 @@
                     }
                 }
             });
+            const specialButton = document.getElementById('special25Btn');
+            specialButton.setAttribute('aria-pressed', String(special25));
+            specialButton.classList.toggle('border-bey-gold', special25);
+            specialButton.classList.toggle('bg-bey-gold/10', special25);
             const customCard = document.getElementById('customSizeCard');
-            if (customCard) customCard.classList.toggle('border-bey-gold', ![16,24].includes(tournamentSize));
+            if (customCard) customCard.classList.toggle('border-bey-gold', !special25 && ![16,24].includes(tournamentSize));
             const customInput = document.getElementById('customTournamentSize');
             if (customInput && document.activeElement !== customInput) customInput.value = tournamentSize;
             const szLbl = document.getElementById('currentSizeLabel');
             const cntLbl = document.getElementById('activePlayerCountLabel');
-            if (szLbl) szLbl.innerText = `${tournamentSize} 人賽制`;
+            if (szLbl) szLbl.innerText = special25 ? '25 人＋敗部復活' : tournamentSize + ' 人賽制';
             if (cntLbl) cntLbl.innerText = players.length;
         }
 
@@ -2144,6 +2163,7 @@
         function executeShuffleAndAssign() {
             let pool = [...players];
             if (pool.length === 0) { showToast('請先於 A 頁面新增選手'); return; }
+            if (special25 && pool.length !== 25) { showToast('特殊復活賽需要剛好 25 位選手'); return; }
             const hasFinals = !!top3Data.matches?.length;
             if ((hasFinals || bracketData.rounds?.some(round => round.some(m =>
                 m.playing || m.score1 || m.score2 || (cPlayable(m) && isCEntrant(m.winner))))) &&
@@ -2239,7 +2259,11 @@
                 showToast('對調會使其中一場沒有選手，請選擇其他籤位');
                 return;
             }
-            if (swapsBye && slotA !== slotB && bracketData.uniqueByes) {
+            if (swapsBye && slotA !== slotB && bracketData.randomRounds && bracketData.rounds.length > 1) {
+                showToast('下一輪已抽籤，第一輪輪空籤位不再移動');
+                return;
+            }
+            if (swapsBye && slotA !== slotB && bracketData.uniqueByes && !bracketData.randomRounds) {
                 const from = isByePlayer(playerA) ? slotA : slotB;
                 const to = from === slotA ? slotB : slotA;
                 if (!cByePathsAreUnique(first.indexOf(from), first.indexOf(to))) {
@@ -2303,9 +2327,15 @@
         function confirmBracketReset() {
             const first = bracketData.rounds?.[0];
             if (!first?.length) { showToast('目前沒有可重置的對戰樹'); return; }
-            const detail = bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
+            const detail = bracketData.special25 ? '\n復活賽、後續正賽和四強排名賽也會一併重置。' : bracketData.hasLegacyPairings ? '\n舊版後續配對將依相鄰勝者重新排表。' : '';
             if (!confirm(`確定重置 C 頁所有輪次的比分與勝負？${detail}`)) return;
             if (bracketData.uniqueByes) {
+                if (bracketData.special25) {
+                    top3Data = {players:[],matches:[]};
+                    publicSettings.d = false;
+                    renderPublicSettings();
+                    renderTop3Section();
+                }
                 bracketData.rounds.flat().forEach(resetCResult);
                 delete bracketData.refereeEpoch;
                 propagateBracketWinners();
@@ -2481,11 +2511,14 @@
                 return;
             }
             const entrants = assignedSeeds.filter(seed => isCEntrant(seed.player));
-            const plan = planCUniqueByes(entrants.length);
+            if (special25 && entrants.length !== 25) { showToast('特殊復活賽需要剛好 25 位選手'); return; }
+            const plan = special25 ? {target:4,byes:1,pairs:[12]} : planCUniqueByes(entrants.length);
             assignedSeeds = [...entrants];
-            const rounds = buildCUniqueRounds(entrants, plan);
-            bracketData = {fixedVersion:1, target:plan.target, automaticFinals:true, uniqueByes:true,
-                stationCount:cStationCount, rounds};
+
+            const rounds = [buildCUniqueRounds(entrants, plan)[0] || []];
+            bracketData = {fixedVersion:1,target:plan.target,automaticFinals:true,uniqueByes:true,
+                randomRounds:true,roundPairCounts:plan.pairs,refereeEpoch:makeRefereeEpoch(),stationCount:cStationCount,rounds};
+            if (special25) bracketData.special25 = true;
             const opening = (rounds[0] || []).filter(cPlayable);
             const stationSlots = shuffleCEntrants(opening.map((_, i) => i % cStationCount + 1));
             opening.forEach((match, i) => { match.station = stationSlots[i]; });
@@ -2536,6 +2569,11 @@
         }
 
         function propagateBracketWinners() {
+            if (bracketData.randomRounds) {
+                arenaRefereeEngine.advanceRandomRounds(bracketData);
+                updateCStations();
+                return;
+            }
             const rounds = bracketData.rounds || [];
             rounds.forEach((round, rIdx) => round.forEach(match => {
                 let changed = false;
@@ -2569,6 +2607,17 @@
         function migrateCBracket() {
             const rounds = bracketData?.rounds;
             if (!rounds?.length || !rounds[0]?.length) return;
+            if (!bracketData.fixedVersion) {
+                bracketData = {...bracketData,randomRounds:true,fixedVersion:1,
+                    automaticFinals:!bracketData.revival?.enabled,
+                    target:bracketData.target || cTarget(),
+                    refereeEpoch:bracketData.refereeEpoch || makeRefereeEpoch(),
+                    stationCount:cStationCount};
+            }
+            if (bracketData.randomRounds) {
+                updateCStations();
+                return;
+            }
             if (bracketData.fixedVersion === 1) {
                 if (!repairLegacyCBracket()) propagateBracketWinners();
                 return;
@@ -2764,7 +2813,8 @@
 
             container.innerHTML = '';
             const totalR = bracketData.rounds.length;
-            const roundNames = Array.from({length:totalR},(_,i)=>`第 ${i+1} 輪 (Round ${i+1})`);
+            const roundNames = arenaRefereeEngine.roundNames(bracketData) ||
+                Array.from({length:totalR},(_,i) => '第 ' + (i + 1) + ' 輪');
 
             bracketData.rounds.forEach((round, rIdx) => {
                 const col = document.createElement('div');
@@ -2828,7 +2878,8 @@
                     } else if(treeSwapMode) matchCard.classList.add('opacity-60');
                     const matchLabel = document.createElement('div');
                     matchLabel.className = 'c-match-label px-2';
-                    matchLabel.textContent = m.station ? `第 ${rIdx + 1} 輪` : cMatchVenue(m, mIdx);
+                    matchLabel.textContent = m.drawGroup ? (m.drawGroup === 1 ? '首輪勝者組' : '輪空與復活組')
+                        : m.station ? roundNames[rIdx] : cMatchVenue(m, mIdx);
                     renderCMatchStation(m, rIdx, mIdx, matchLabel);
                     if (m.playing || (m.winner && cPlayable(m))) {
                         matchLabel.append(m.playing ? ' · 比賽中' : ' · 已結束');
@@ -2847,6 +2898,11 @@
             cSidesSwapped = false;
             const m = bracketData.rounds?.[rIdx]?.[mIdx];
             if (!m) return;
+            if (bracketData.special25 && m.winner && (arenaRefereeEngine.finalsStarted(top3Data) ||
+                bracketData.rounds.slice(rIdx + 1).some(round => round.some(hasCPlay)))) {
+                showToast('後續場次已開打，無法變更這場結果');
+                return;
+            }
             if (m.playing && m.refereeUid) {
                 showToast('裁判正在計分。需接管時，請先取消開打。');
                 return;
@@ -2867,7 +2923,7 @@
             const cancel = document.getElementById('cancelHostC');
             cancel.classList.toggle('hidden', !m.playing || !!m.winner);
             bindHostCancelButton(cancel, 'C', rIdx, mIdx, m, activeModalRef.baseline);
-            document.getElementById('modalMatchTitle').innerText = `第 ${rIdx + 1} 輪・${cMatchVenue(m, mIdx)} · 計分`;
+            document.getElementById('modalMatchTitle').innerText = (arenaRefereeEngine.roundNames(bracketData)?.[rIdx] || '第 ' + (rIdx + 1) + ' 輪') + '・' + cMatchVenue(m, mIdx) + ' · 計分';
             document.getElementById('modalP1Seed').innerText = `#${m.seed1 || '00'}`;
             document.getElementById('modalP1Name').innerText = m.p1.name;
             document.getElementById('modalP1Score').innerText = m.score1 || 0;
@@ -3568,20 +3624,43 @@
         }
         renderLotteryHistory();
     </script>
-
-    <dialog id="registrationManager" class="w-11/12 max-w-xl rounded-xl border border-bey-border bg-bey-card p-5 text-white">
+<dialog aria-labelledby="registrationManagerTitle" id="registrationManager" class="w-11/12 max-w-xl rounded-xl border border-bey-border bg-bey-card p-5 text-white">
+      <img class="mb-4 w-full rounded-lg" src="/lkg-registration-hero.jpg" alt="LKG BEYBLADE X" width="1200" height="600">
       <div class="mb-4 flex items-center justify-between gap-4">
-        <h2 class="text-lg font-bold">報名管理</h2>
+        <h2 id="registrationManagerTitle" class="text-lg font-bold">報名管理</h2>
         <form method="dialog"><button class="rounded-lg border border-bey-border px-3 py-2">關閉</button></form>
       </div>
+      <div class="registration-actions">
       <a href="/register.html" target="_blank" rel="noopener" class="inline-block rounded-lg border border-bey-border bg-bey-accent px-3 py-2 font-bold text-bey-dark">開啟公開報名頁</a>
       <button type="button" id="copyRegistrationLink" class="ml-3 rounded-lg border border-bey-border px-3 py-2">複製報名連結</button>
+      </div>
+      <div id="registrationCopyHelp" class="mt-2 rounded-lg border border-bey-border bg-bey-dark p-2" hidden>
+        <label for="registrationShareUrl" class="block text-sm">公開報名網址</label>
+        <input id="registrationShareUrl" type="url" readonly class="mt-1 w-full rounded border border-bey-border bg-bey-card p-2 text-sm">
+        <p id="registrationCopyStatus" role="status" class="mt-1 text-sm"></p>
+      </div>
       <form id="registrationSettings" class="mt-4 grid gap-3">
         <button id="registrationOpen" type="button" role="switch" aria-checked="false" class="rounded-lg border px-3 py-2 font-bold">報名已關閉</button>
         <label>正式上限 <input id="registrationCapacity" type="number" min="1" max="200" required class="w-24 rounded bg-bey-dark p-2"></label>
         <label>候補上限 <input id="registrationWaitCapacity" type="number" min="0" max="100" required class="w-24 rounded bg-bey-dark p-2"></label>
-        <fieldset class="lkg-poster-slot rounded-lg border border-bey-border p-3"><legend class="px-1 font-bold">海報 1</legend><label class="block">選擇海報 1<input id="registrationPoster1" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full"></label><div id="registrationPosterPreview1" class="relative mt-2 w-36 max-w-full" hidden><img id="registrationPosterImage1" alt="目前海報 1" class="w-full rounded-lg"><button id="registrationRemovePoster1" type="button" aria-label="移除海報 1" class="absolute right-1 top-1 h-11 w-11 rounded-full border bg-black text-xl">×</button></div></fieldset>
-        <fieldset class="lkg-poster-slot rounded-lg border border-bey-border p-3"><legend class="px-1 font-bold">海報 2</legend><label class="block">選擇海報 2<input id="registrationPoster2" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full"></label><div id="registrationPosterPreview2" class="relative mt-2 w-36 max-w-full" hidden><img id="registrationPosterImage2" alt="目前海報 2" class="w-full rounded-lg"><button id="registrationRemovePoster2" type="button" aria-label="移除海報 2" class="absolute right-1 top-1 h-11 w-11 rounded-full border bg-black text-xl">×</button></div></fieldset>
+        <div class="grid gap-3">
+          <fieldset class="lkg-poster-slot rounded-lg border border-bey-border p-3">
+            <legend class="px-1 font-bold">海報 1</legend>
+            <label class="block">選擇海報 1<input id="registrationPoster1" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full"></label>
+            <div id="registrationPosterPreview1" class="relative mt-2 w-36 max-w-full" hidden>
+              <img id="registrationPosterImage1" alt="目前海報 1" class="w-full rounded-lg">
+              <button id="registrationRemovePoster1" type="button" aria-label="移除海報 1" class="absolute right-1 top-1 rounded-full border bg-black text-xl">×</button>
+            </div>
+          </fieldset>
+          <fieldset class="lkg-poster-slot rounded-lg border border-bey-border p-3">
+            <legend class="px-1 font-bold">海報 2</legend>
+            <label class="block">選擇海報 2<input id="registrationPoster2" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full"></label>
+            <div id="registrationPosterPreview2" class="relative mt-2 w-36 max-w-full" hidden>
+              <img id="registrationPosterImage2" alt="目前海報 2" class="w-full rounded-lg">
+              <button id="registrationRemovePoster2" type="button" aria-label="移除海報 2" class="absolute right-1 top-1 rounded-full border bg-black text-xl">×</button>
+            </div>
+          </fieldset>
+        </div>
         <button type="submit" class="rounded-lg bg-bey-accent p-2 font-bold text-bey-dark">儲存報名設定</button>
       </form>
       <p id="registrationAdminStatus" class="my-3 text-sm" role="status"></p>
@@ -3589,10 +3668,16 @@
     <dialog id="waitlistManager" class="w-11/12 max-w-xl rounded-xl border border-bey-border bg-bey-card p-5 text-white">
       <div class="mb-4 flex items-center justify-between"><h2 class="text-lg font-bold">候補名單</h2>
       <form method="dialog"><button class="rounded-lg border px-3 py-2">關閉</button></form></div>
+      <form id="addWaitlistForm" class="mb-3 grid gap-2">
+        <label for="waitlistName">選手名稱</label>
+        <input id="waitlistName" maxlength="48" required class="w-full rounded-lg border border-bey-border bg-bey-dark p-2 text-base">
+        <button id="addWaitlistButton" type="submit" disabled class="rounded-lg bg-bey-accent p-2 font-bold text-bey-dark disabled:opacity-50">加入候補</button>
+        <p id="waitlistCount" class="text-sm"></p>
+      </form>
       <p id="waitlistAdminStatus" role="status"></p>
       <div id="registrationAdminList" class="grid gap-2"></div>
     </dialog>
-  <script src="/arena-registration.js?v=dual1"></script>
-  <script src="/registration-admin.js?v=dual2"></script>
+  <script src="/arena-registration.js?v=sync1"></script>
+  <script src="/registration-admin.js?v=sync1"></script>
 </body>
 </html>

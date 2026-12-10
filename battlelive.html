@@ -144,7 +144,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 2px 
 }
 .finals-matches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 20px}
 .finals-matches .match-id{font-size:12px;color:#a8b7cc;font-weight:700}
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="referee-match-engine.js?v=2"></script><meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css?v=arena7"><style>body{background:var(--lkg-grain),linear-gradient(145deg,#2b2924,#22201d);color:var(--lkg-ink)}header.lkg-page-hero{min-height:0;padding:14px;text-shadow:none}header.lkg-page-hero p{color:var(--lkg-ink);text-shadow:none}header::after{background:var(--lkg-metal);box-shadow:none}header{border-color:var(--lkg-line)}.qr-trigger,.qr-copy,.qr-trigger:hover,.qr-copy:hover{background:var(--lkg-metal);color:#22190b;border-color:var(--lkg-gold)}.panel h2{background:linear-gradient(90deg,var(--lkg-gold),transparent) left bottom/100% 2px no-repeat}.match,.round-title{border-color:var(--lkg-line)}.status .connected::before{background:#bce5a8;box-shadow:none}</style></head><body class="lkg-arena-scene"><div class="lkg-full-banner"><img src="/lkg-gold-full.jpg" alt="LKG BEYBLADE X" width="1920" height="640" fetchpriority="high"></div><header class="lkg-page-hero lkg-live-header"><div class="lkg-public-masthead"><div class="lkg-public-title"><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽對戰與排名</p></div><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></div></header><main><div class="status"><b id="state" aria-live="polite">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel" id="bracketPanel"><h2>淘汰賽晉級樹</h2><p class="sub lkg-bracket-hint">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll" tabindex="0" role="region" aria-label="淘汰賽各輪次"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel" id="finalsPanel" hidden><h2>決賽對戰與排行榜</h2><div id="finalsMatches" class="finals-matches"></div><p class="sub">三人決賽先比勝場，再比兩場總得分；四人決賽依排名賽結果。</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="referee-match-engine.js?v=sync1"></script><meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css?v=arena7"><style>body{background:var(--lkg-grain),linear-gradient(145deg,#2b2924,#22201d);color:var(--lkg-ink)}header.lkg-page-hero{min-height:0;padding:14px;text-shadow:none}header.lkg-page-hero p{color:var(--lkg-ink);text-shadow:none}header::after{background:var(--lkg-metal);box-shadow:none}header{border-color:var(--lkg-line)}.qr-trigger,.qr-copy,.qr-trigger:hover,.qr-copy:hover{background:var(--lkg-metal);color:#22190b;border-color:var(--lkg-gold)}.panel h2{background:linear-gradient(90deg,var(--lkg-gold),transparent) left bottom/100% 2px no-repeat}.match,.round-title{border-color:var(--lkg-line)}.status .connected::before{background:#bce5a8;box-shadow:none}</style></head><body class="lkg-arena-scene"><div class="lkg-full-banner"><img src="/lkg-gold-full.jpg" alt="LKG BEYBLADE X" width="1920" height="640" fetchpriority="high"></div><header class="lkg-page-hero lkg-live-header"><div class="lkg-public-masthead"><div class="lkg-public-title"><h1>賽事即時查詢</h1><p>淘汰賽對戰樹狀圖・決賽對戰與排名</p></div><button type="button" class="qr-trigger" id="showQrBtn">顯示本頁 QR Code</button></div></header><main><div class="status"><b id="state">準備連線</b> <span id="time"></span><div id="error"></div></div><section class="panel" id="bracketPanel"><h2>淘汰賽樹狀圖</h2><p class="sub">向左右滑動，可查看所有對戰輪次與晉級結果</p><div class="scroll"><div class="bracket" id="bracket"><div class="empty">等待賽事資料…</div></div></div></section><section class="panel" id="finalsPanel" hidden><h2>決賽對戰與排行榜</h2><div id="finalsMatches" class="finals-matches"></div><p class="sub">三人決賽先比勝場，再比總得分。四強排名依冠亞軍賽及季殿軍賽結果。</p><div id="leaderboard" class="empty">等待決賽資料…</div></section><footer>本頁僅供查詢，不提供修改、計分或清除功能。</footer></main><div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle" aria-hidden="true"><div class="qr-dialog"><h2 id="qrTitle">掃描 QR Code 查看賽事</h2><p>使用手機相機掃描，即可開啟這個公開查詢頁面。</p><div id="qrCode" class="qr-box"></div><div id="qrUrl" class="qr-url"></div><div class="qr-actions"><button type="button" class="qr-copy" id="copyQrUrl">複製網址</button><button type="button" class="qr-close" id="closeQrBtn">關閉</button></div><p id="qrHint" aria-live="polite"></p></div></div><script>
 (function(){
 const overlay=document.getElementById('qrOverlay'),box=document.getElementById('qrCode'),urlText=document.getElementById('qrUrl'),hint=document.getElementById('qrHint');
 const currentUrl=location.href.split('#')[0];
@@ -162,7 +162,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.c
 document.getElementById('copyQrUrl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(currentUrl);hint.textContent='已複製網址'}catch(e){hint.textContent='無法自動複製，請長按上方網址複製'}});
 })();
 </script><script>
-// 與 LKG BEYBLADE X管理頁的內建 Firebase 專案相同。
+// 管理員部署前：請把管理後台「雲端設定」中的 Firebase JSON 貼在下方。
+// Firebase 網頁設定不是密碼；真正的資料安全由 Firebase Database Rules 控制。
 const FIREBASE_CONFIG = {
   "apiKey": "AIzaSyC--ACJtcLYPDukAiUFb5Ew1KLacynti7g",
   "authDomain": "fir-config-276df.firebaseapp.com",
@@ -173,81 +174,43 @@ const FIREBASE_CONFIG = {
   "measurementId": "G-S32FYB9P9J",
   "databaseURL": "https://fir-config-276df-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
+// 例如：const FIREBASE_CONFIG = {"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"...","appId":"..."};
 const DATA_PATH = 'a7Arena/public';
 const $=id=>document.getElementById(id);
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
 function renderBracket(data) {
-  const target=$('bracket');
+  const target = $('bracket');
   target.replaceChildren();
-  const rounds=Array.isArray(data?.rounds) ? data.rounds : [];
-  target.style.setProperty('--round-count', rounds.length || 1);
+  const rounds = Array.isArray(data?.rounds) ? data.rounds : [];
   if (!rounds.length) {
     target.append(el('div','empty','尚未建立淘汰賽對戰表'));
     return;
   }
-
-  const stationInfo=rounds.map(round=>{
-    const matches=Array.isArray(round) ? round : [];
-    const info=matches.map(match=>{
-      const station=Number(match?.station);
-      const sequence=Number(match?.stationSequence);
-      return {station:[1,2,3].includes(station) ? station : 0, sequence:Number.isInteger(sequence) && sequence>0 ? sequence : 0};
-    });
-    const last=[0,0,0,0];
-    for (const {station,sequence} of info) last[station]=Math.max(last[station],sequence);
-    for (const entry of info) if (entry.station && !entry.sequence) entry.sequence=++last[entry.station];
-    return info;
-  });
-  const venueFor=(round,index)=>{
-    const info=stationInfo[round]?.[index];
-    return info?.station ? `第 ${info.station} 台・第 ${info.sequence} 場` : `籤位 ${index+1}`;
-  };
-  rounds.forEach((round, ri) => {
-    const col=el('div','round');
-    col.append(el('div','round-title', ['第一輪','第二輪','第三輪'][ri] || `第 ${ri+1} 輪`));
-    const matches=el('div','matches');
-    const nodes=(Array.isArray(round) ? round : []).map((match, mi) => {
-      if (!match) return null;
-      const box=el('div','match');
-      const meta=el('div','match-meta');
-      const {station}=stationInfo[ri][mi];
-      const bye=[match.p1,match.p2].some(player=>String(player?.id ?? '').startsWith('BYE_'));
-      const venue=venueFor(ri,mi);
-      const venueTag=el('span','match-tag',station ? venue : `${bye ? '輪空' : '待分台'}・${venue}`);
-      if (station) venueTag.dataset.station=station;
-      meta.append(el('span','match-tag',`第 ${ri+1} 輪`),venueTag);
-      box.append(meta);
-      const rows=el('div');
+  const roundNames = typeof arenaRefereeEngine === 'undefined' ? undefined : arenaRefereeEngine.roundNames(data);
+  const groupTitles = {1:'首輪勝者組',2:'輪空與復活組'};
+  rounds.forEach((round, index) => {
+    const column = el('div','round');
+    const title = roundNames?.[index] || '第 ' + (index + 1) + ' 輪';
+    column.append(el('div','round-title',title));
+    const matches = el('div','matches');
+    (Array.isArray(round) ? round : []).forEach((match, index) => {
+      const card = el('div','match');
+      const group = data.special25 ? groupTitles[match?.drawGroup] : undefined;
+      const label = ['對戰 ' + (index + 1), group, match?.station && match.station + ' 號台'].filter(Boolean).join(' · ');
+      card.append(el('div','match-id',label));
       for (const side of [1,2]) {
-        const player=match['p'+side] || {};
-        const won=player.id != null && match.winner?.id === player.id;
-        const row=el('div','player'+(won ? ' win' : ''));
-        const source=match['source'+side];
-        const playerName=player.id === 'TBD' && ri>0 && Number.isInteger(source)
-          ? `第 ${ri} 輪${venueFor(ri-1,source)}勝者` : player.name || '待定';
-        const name=el('span','player-name',playerName);
-        if (won) {
-          const mark=el('span','crown','👑 勝');
-          name.append(mark);
-        }
-        row.append(name,el('span','score',match['score'+side] ?? 0));
-        rows.append(row);
+        const player = match?.['p'+side] || {};
+        const winner = player.id != null && match?.winner?.id === player.id;
+        const row = el('div','player' + (winner ? ' win' : ''));
+        row.append(el('span','',player.name || '待定'),el('span','score',match?.['score'+side] ?? 0));
+        card.append(row);
       }
-      box.append(rows);
-      return box;
+      matches.append(card);
     });
-    const display=nodes.flatMap((node,i)=>node ? [{node,...stationInfo[ri][i],index:i}] : []);
-    display.sort((a,b)=>(a.station || 4)-(b.station || 4) || a.sequence-b.sequence || a.index-b.index);
-    display.forEach(({node,station},i)=>{
-      if (i>0 && station!==display[i-1].station) node.classList.add('station-group-start');
-      matches.append(node);
-    });
-    col.append(matches);
-    target.append(col);
+    column.append(matches);
+    target.append(column);
   });
 }
-
-
 function renderFinalRanks(rows){
     const root=$('leaderboard');
     root.replaceChildren();
@@ -279,7 +242,7 @@ function renderLeaderboard(data){
         renderFinalRanks(rows);
         return;
     }
-    if(data?.players?.length===3){
+    if(data?.players?.length===3 && typeof arenaRefereeEngine !== 'undefined'){
         const ranking=arenaRefereeEngine.threeFinalsRanking(data);
         renderFinalRanks(ranking.groups.flatMap(group=>group.rows.map((row,index)=>[
             group.pending?'待加賽':ranking.complete?group.place+index:'暫列 '+(group.place+index),
@@ -290,10 +253,7 @@ function renderLeaderboard(data){
     renderLegacyLeaderboard(data);
 }
 function renderLegacyLeaderboard(data){const root=$('leaderboard');root.replaceChildren();const players=Array.isArray(data?.players)?data.players:[];const matches=Array.isArray(data?.matches)?data.matches:[];if(!players.length){root.className='empty';root.textContent='尚未建立決賽名單';return}const stats=players.map(p=>{let wins=0,losses=0,ptsFor=0,ptsAgainst=0,matchPoints=0;matches.forEach(m=>{const s1=Number(m.s1)||0,s2=Number(m.s2)||0;if(m.p1?.id===p.id){ptsFor+=s1;ptsAgainst+=s2;if(m.winnerId===p.id){wins++;matchPoints+=3}else if(m.winnerId)losses++}if(m.p2?.id===p.id){ptsFor+=s2;ptsAgainst+=s1;if(m.winnerId===p.id){wins++;matchPoints+=3}else if(m.winnerId)losses++}});return {...p,wins,losses,ptsFor,ptsDiff:ptsFor-ptsAgainst,matchPoints}});stats.sort((a,b)=>b.matchPoints-a.matchPoints||b.wins-a.wins||b.ptsDiff-a.ptsDiff||b.ptsFor-a.ptsFor);root.className='table-wrap';const table=el('table'),thead=el('thead'),head=el('tr');['名次','選手','積分','勝場','敗場','總得分','得失分差'].forEach(t=>head.append(el('th','',t)));thead.append(head);table.append(thead);const tbody=el('tbody');stats.forEach((p,i)=>{const tr=el('tr');const values=[i+1,p.name||'未命名',p.matchPoints,p.wins,p.losses,p.ptsFor,(p.ptsDiff>0?'+':'')+p.ptsDiff];values.forEach((v,j)=>tr.append(el('td',j===0?'rank '+(['gold','silver','bronze'][i]||''):'',v)));tbody.append(tr)});table.append(tbody);root.append(table)}
-function closeBracket(message) {
-  $('bracket').style.removeProperty('--round-count');
-  $('bracket').replaceChildren(el('div','empty',message));
-}
+
 function renderFinalMatches(data) {
   const target = $('finalsMatches');
   target.replaceChildren();
@@ -317,47 +277,39 @@ function renderFinalMatches(data) {
   }
 }
 
-function showClosedPanels(message) {
-  $('bracketPanel').hidden = false;
-  $('finalsPanel').hidden = true;
-  $('finalsMatches').replaceChildren();
-  closeBracket(message);
-  $('leaderboard').className='empty';
-  $('leaderboard').textContent=message;
+function renderPublicView(data) {
+  const showFinals = data?.dOpen === true;
+  $('bracketPanel').hidden = showFinals;
+  $('finalsPanel').hidden = !showFinals;
+  if (showFinals) {
+    $('bracket').replaceChildren();
+    renderFinalMatches(data.top3Data);
+    renderLeaderboard(data.top3Data);
+  } else if (data?.cOpen === true) {
+    renderBracket(data.bracketData);
+  } else {
+    $('bracket').replaceChildren(el('div','empty','主辦單位尚未開放查詢'));
+  }
 }
-function showCloudError(message) {
-  $('state').classList.remove('connected');
-  $('state').textContent='讀取失敗';
-  $('time').textContent='';
-  $('error').textContent=message;
-  showClosedPanels('目前無法讀取即時賽事');
-}
+
 function start() {
   try {
-    const app=firebase.initializeApp(FIREBASE_CONFIG, 'a7-arena-live');
-    app.database().ref(DATA_PATH).on('value', snap => {
-      const data=snap.val() || {};
-      if (data.dOpen === true) {
-        $('bracketPanel').hidden = true;
-        $('finalsPanel').hidden = false;
-        closeBracket('');
-        renderFinalMatches(data.top3Data);
-        renderLeaderboard(data.top3Data);
-      } else {
-        showClosedPanels('主辦單位尚未開放查詢');
-        if (data.cOpen === true) renderBracket(data.bracketData);
-      }
-      $('state').classList.add('connected');
-      $('state').textContent='即時連線中';
-      $('time').textContent='｜更新於 '+new Date().toLocaleTimeString('zh-TW');
-      $('error').textContent='';
+    firebase.initializeApp(FIREBASE_CONFIG);
+    firebase.database().ref(DATA_PATH).on('value', snapshot => {
+      renderPublicView(snapshot.val());
+      $('state').textContent = '● 即時連線中';
+      $('time').textContent = '｜更新於 ' + new Date().toLocaleTimeString('zh-TW');
+      $('error').textContent = '';
     }, error => {
-      console.error('LKG BEYBLADE X公開賽程讀取失敗', error);
-      showCloudError('請確認主辦單位已啟用雲端同步，且資料庫允許讀取公開賽程。');
+      renderPublicView(null);
+      $('state').textContent = '讀取失敗';
+      $('time').textContent = '';
+      $('error').textContent = error.message;
     });
   } catch (error) {
-    console.error('LKG BEYBLADE X公開賽程連線失敗', error);
-    showCloudError('目前無法連線到 LKG BEYBLADE X雲端，請稍後重新整理。');
+    renderPublicView(null);
+    $('state').textContent = '連線設定錯誤';
+    $('error').textContent = error.message;
   }
 }
 start();

@@ -62,14 +62,18 @@
     <div id="schedule"></div>
   </main>
   <dialog id="scoreDialog" aria-labelledby="scoreTitle">
+    <div class="lkg-score-brand" aria-hidden="true">
+      <span class="lkg-wordmark">LKG</span>
+      <span class="lkg-team-name">Beyblade X Team</span>
+    </div>
     <div class="heading"><h2 id="scoreTitle">對戰計分</h2><button id="closeScore" type="button">關閉</button></div>
-    <div class="toolbar">
-      <button id="cancelStart" type="button">取消開打</button>
-      <button id="swapScoreSides" type="button">⇄ 對調左右</button>
+    <div id="sides" class="sides"></div>
+    <div class="score-tools">
+      <button id="swapScoreSides" type="button">⇄ 左右對調</button>
       <button id="undoScore" type="button">復原上一筆</button>
+      <button id="cancelStart" type="button">取消開打</button>
       <button id="retryScore" type="button" hidden>重試同步</button>
     </div>
-    <div id="sides" class="sides"></div>
     <p id="scoreStatus" role="status" class="muted"></p>
     <div id="winnerConfirmation" class="toolbar" hidden>
       <span id="winnerPrompt"></span>
@@ -269,7 +273,8 @@
       });
     }
     function renderMatchLabel(target, round, match) {
-      const tag = element('span', `第 ${round+1} 輪`, 'round-tag');
+      const tag = element('span', bracket?.roundNames?.[round] || '第 ' + (round + 1) + ' 輪', 'round-tag');
+      if (match.drawGroup) tag.textContent += match.drawGroup === 1 ? ' · 首輪勝者組' : ' · 輪空與復活組';
       tag.dataset.tone = String(round % 6);
       target.replaceChildren(tag, element('span', `第 ${match.station} 台・第 ${match.stationSequence} 場`));
     }
@@ -692,7 +697,7 @@
     };
     if (navigator.share) {
       $('nativeShare').hidden = false;
-      $('nativeShare').onclick = () => navigator.share({ title:'LKG BEYBLADE X裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
+      $('nativeShare').onclick = () => navigator.share({ title:'LKG BEYBLADE X 裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
     }
     window.addEventListener('online', restoreReferee);
     document.addEventListener('visibilitychange', () => {

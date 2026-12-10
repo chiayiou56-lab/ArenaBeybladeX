@@ -26,6 +26,8 @@ const arenaRegistrationAdmin = (() => {
         if (output) output.textContent = '處理中…';
         let issue;
         try {
+            await cloud.tournamentWrites;
+            if (arenaCloud !== cloud || !cloud.hostAuthorized) return false;
             const result = await cancelCloudHostMatch(cloud, snapshot => {
                 const root = snapshot || {};
                 issue = change(root);
@@ -67,6 +69,7 @@ const arenaRegistrationAdmin = (() => {
             get('registrationWaitCapacity').value = config.waitCapacity;
             for (const {n} of slots) get('registrationPoster' + n).value = '';
             status.textContent = '';
+            get('registrationCopyHelp').hidden = true;
             renderSettings(data);
             settings.showModal();
         } catch { showToast('無法讀取報名設定。'); }
@@ -75,7 +78,7 @@ const arenaRegistrationAdmin = (() => {
         const open = switchButton.getAttribute('aria-checked') !== 'true';
         mutate(root => {
             const registration = root.registration ||= {};
-            registration.config = {...ArenaRegistration.configOf(registration),open};
+            registration.config = {...ArenaRegistration.configOf(registration),open,published:open || registration.config?.published || false};
         });
     };
     for (const {n,key,node} of slots) {
@@ -89,10 +92,24 @@ const arenaRegistrationAdmin = (() => {
         };
     }
     get('copyRegistrationLink').onclick = async () => {
+        const field = get('registrationShareUrl');
+        const message = get('registrationCopyStatus');
+        field.value = new URL('/register.html',location.href).href;
+        get('registrationCopyHelp').hidden = false;
+        message.textContent = '可長按網址並選擇「拷貝」。';
         try {
-            await navigator.clipboard.writeText(new URL('/register.html',location.href).href);
-            status.textContent = '已複製公開報名連結。';
-        } catch { status.textContent = '請開啟公開報名頁後複製網址。'; }
+            await navigator.clipboard.writeText(field.value);
+            message.textContent = '已複製報名連結。';
+        } catch {
+            field.focus();
+            field.select();
+            field.setSelectionRange(0,field.value.length);
+            try {
+                if (document.execCommand('copy')) message.textContent = '已複製報名連結。';
+            } catch {
+                // The visible URL remains available for manual copying.
+            }
+        }
     };
 
     async function readPoster(file) {
@@ -145,6 +162,9 @@ const arenaRegistrationAdmin = (() => {
         target.replaceChildren();
         const summary = ArenaRegistration.summary(root?.registration,root?.tournament?.players);
         const entries = ArenaRegistration.entriesOf(root?.registration).filter(entry => entry.status === 'waitlist');
+        const full = entries.length >= summary.waitCapacity;
+        get('addWaitlistButton').disabled = full;
+        get('waitlistCount').textContent = '候補 ' + entries.length + '／' + summary.waitCapacity + (full ? ' · 已額滿' : '');
         if (!entries.length) target.textContent = '目前無候補';
         entries.forEach((entry,index) => {
             const row = document.createElement('div');
@@ -168,10 +188,24 @@ const arenaRegistrationAdmin = (() => {
             target.append(row);
         });
     }
+    get('addWaitlistForm').onsubmit = async event => {
+        event.preventDefault();
+        const field = get('waitlistName');
+        const name = field.value;
+        const id = 'WAIT_' + crypto.randomUUID();
+        if (await mutate(root => ArenaRegistration.addWaitlist(root,name,id),waitStatus)) {
+            if (field.value === name) field.value = '';
+            waitStatus.textContent = '已加入候補。';
+        }
+    };
     get('openWaitlistManager').onclick = () => {
         const cloud = arenaCloud;
         if (!cloud?.hostAuthorized) { showToast('請先登入主控並啟用雲端連線。'); return; }
         waitStatus.textContent = '';
+        get('waitlistName').value = '';
+        get('waitlistCount').textContent = '正在讀取候補名單…';
+        get('addWaitlistButton').disabled = true;
+        get('registrationAdminList').replaceChildren();
         waitlist.showModal();
         const watcher = cloud.root.on('value',snapshot => renderWaitlist(snapshot.val()));
         waitSubscription = () => cloud.root.off('value',watcher);

@@ -109,3 +109,7 @@ body.lkg-arena-scene header.arena-header {
 @media (max-width:720px) {
     body.lkg-arena-scene, body.lkg-arena-scene.arena-app-nav { --lkg-arena-width:100%; }
 }
+
+#registrationManager .lkg-poster-slot,#addWaitlistForm input{min-width:0;max-width:100%}
+#addWaitlistForm{grid-template-columns:minmax(0,1fr)}
+#addWaitlistButton{min-height:44px}
