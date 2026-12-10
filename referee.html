@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>A7 Arena｜裁判工具</title>
+  <title>LKG BEYBLADE X｜裁判工具</title>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="referee-relay.js?v=4"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -41,9 +41,9 @@
     #shareUrl{overflow-wrap:anywhere;margin:8px 0;color:#eee}#status,#scoreStatus,#shareStatus{min-height:1.5em}
     @media(max-width:360px){button{padding-inline:8px}.side{padding:5px}}
   </style>
-</head>
+<meta name="theme-color" content="#24211d"><meta name="apple-mobile-web-app-title" content="LKG工具"><link rel="apple-touch-icon" href="/lkg-gold-180.png"><link rel="icon" href="/lkg-gold-192.png"><link rel="manifest" href="/arena.webmanifest?v=lkg1"><link rel="stylesheet" href="/lkg-gold.css"><style>body{background:var(--lkg-grain),#26231f;color:var(--lkg-ink)}.station,dialog{border-color:var(--lkg-line)}#refereeStages [aria-pressed=true],button.primary{color:#22190b;background:var(--lkg-metal);border-color:var(--lkg-gold)}</style></head>
 <body>
-  <header><div><small>A7 Arena 陀螺競技場</small><h1>裁判工具</h1></div></header>
+  <header class="lkg-page-hero"><img class="lkg-gold-hero" src="/lkg-gold-hero.jpg" alt="LKG BEYBLADE X" width="810" height="262"><h1>裁判工具</h1></header>
   <main>
     <div class="toolbar">
       <button id="logout" type="button" hidden>離開裁判台</button>
@@ -692,7 +692,7 @@
     };
     if (navigator.share) {
       $('nativeShare').hidden = false;
-      $('nativeShare').onclick = () => navigator.share({ title:'A7 Arena 裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
+      $('nativeShare').onclick = () => navigator.share({ title:'LKG BEYBLADE X裁判工具', url:$('shareUrl').textContent }).catch(()=>{});
     }
     window.addEventListener('online', restoreReferee);
     document.addEventListener('visibilitychange', () => {

@@ -1,7 +1,7 @@
 'use strict';
 
 const ArenaRegistration = (() => {
-    const defaults = {open:false, capacity:25, waitCapacity:5, poster:''};
+    const defaults = {open:false, capacity:25, waitCapacity:5, poster:'', poster2:''};
     const cleanName = value => typeof value === 'string' ? value.trim() : '';
     const validName = value => value.length > 0 && value.length <= 48 && !/[\u0000-\u001f\u007f]/.test(value);
     const nameKey = name => name.normalize('NFKC').toLocaleLowerCase('zh-Hant');
@@ -9,14 +9,14 @@ const ArenaRegistration = (() => {
     const entriesOf = registration => Object.values(registration?.entries || {}).filter(entry => entry.status !== 'cancelled')
         .sort((a,b) => a.sequence - b.sequence);
     function summary(registration, players = []) {
-        const {open,capacity,waitCapacity,poster} = configOf(registration);
+        const {open,capacity,waitCapacity,poster,poster2} = configOf(registration);
         const items = entriesOf(registration);
         const registered = items.filter(entry => entry.status === 'official');
         const registeredIds = new Set(registered.map(entry => entry.id));
         const official = [...(players || []).filter(player => !player.registrationEntry && !registeredIds.has(player.id)).map(player => player.name),
             ...registered.map(entry => entry.name)];
         const waiting = items.filter(entry => entry.status === 'waitlist').map(entry => entry.name);
-        return {open,capacity,waitCapacity,poster,official,waiting,remaining:Math.max(0,capacity-official.length)};
+        return {open,capacity,waitCapacity,poster,poster2,official,waiting,remaining:Math.max(0,capacity-official.length)};
     }
     function allocate(view, count) {
         const official = Math.min(count, view.remaining);
