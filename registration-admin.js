@@ -67,7 +67,6 @@ const arenaRegistrationAdmin = (() => {
             get('registrationWaitCapacity').value = config.waitCapacity;
             for (const {n} of slots) get('registrationPoster' + n).value = '';
             status.textContent = '';
-            get('registrationCopyHelp').hidden = true;
             renderSettings(data);
             settings.showModal();
         } catch { showToast('無法讀取報名設定。'); }
