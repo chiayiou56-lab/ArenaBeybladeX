@@ -113,3 +113,24 @@ body.lkg-arena-scene header.arena-header {
 #registrationManager .lkg-poster-slot,#addWaitlistForm input{min-width:0;max-width:100%}
 #addWaitlistForm{grid-template-columns:minmax(0,1fr)}
 #addWaitlistButton{min-height:44px}
+
+/* The console deck sits between the hero and tournament controls. */
+body.lkg-arena-scene header.arena-header.lkg-console-deck{
+  border-block:1px solid #9f7c46;
+  background:linear-gradient(90deg,#1615129c,#1b1a18f0 28%,#1b1a18f0 72%,#1615129c),url("/lkg-registration-arena.jpg") center 37%/cover;
+  box-shadow:inset 0 2px #ffe1a15c,inset 0 -2px #b6863a42,0 5px 14px #0008;
+}
+.lkg-console-deck .lkg-console-bar{
+  position:relative;isolation:isolate;padding:10px clamp(10px,2vw,22px);
+  border:1px solid #947543;border-radius:8px;
+  background:repeating-linear-gradient(0deg,#ffffff0b 0 1px,transparent 1px 3px),linear-gradient(115deg,#35332f,#191918 50%,#37312a);
+  box-shadow:inset 0 1px #fff0bf63,0 3px 8px #0009;
+}
+.lkg-console-deck .lkg-console-bar::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;top:-1px;left:36%;width:28%;height:7px;
+  background:linear-gradient(90deg,#916939,#f4d58a,#916939);clip-path:polygon(0 0,100% 0,94% 100%,6% 100%);
+}
+.lkg-console-deck .lkg-console-actions button{
+  border-color:#a98a50;background:linear-gradient(#30302b,#171614);color:#fff0cf;
+}
+.lkg-console-deck .lkg-console-actions button:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}
