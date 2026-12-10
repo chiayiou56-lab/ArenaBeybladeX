@@ -53,3 +53,34 @@ body:has(.lkg-register-header) .counts strong{line-height:1.25}
 
 .lkg-registration-title-art{display:block;width:clamp(190px,24vw,320px);max-width:100%;height:auto}
 .lkg-register-header .lkg-public-masthead{width:min(100%,990px)}
+
+.lkg-registration-scene {
+    min-height: 75vh;
+    background-color: #171510;
+    background-image:
+        linear-gradient(90deg, #aa76201e, transparent 19% 81%, #aa76201e),
+        linear-gradient(180deg, #1b170e30, #18151086 55%, #17130d55),
+        url("/lkg-registration-arena.jpg"),
+        url("/lkg-registration-arena.jpg");
+    background-repeat: no-repeat;
+    background-position: center, center, center top, center bottom;
+    background-size: auto, auto, max(100%, 900px) auto, max(100%, 900px) auto;
+}
+.lkg-registration-scene > header.lkg-register-header {
+    background: linear-gradient(90deg,#211a0b91,#241b1170);
+    border-color: #b89452;
+}
+.lkg-registration-scene > header .lkg-public-masthead {
+    grid-template-columns: minmax(0, 1fr);
+}
+.lkg-registration-scene > main .card,
+.lkg-registration-scene > main .counts div {
+    background: #25211beF;
+}
+@media (max-width:720px) {
+    .lkg-registration-scene { background-size: auto, auto, 100% auto, 100% auto; }
+    .lkg-registration-scene > header .lkg-public-masthead {
+        text-align: center;
+        justify-items: center;
+    }
+}
